@@ -1,8 +1,16 @@
 # Changelog
 
+## 0.1.1
+
+Current release. The manifest version is 0.1.1.
+
+### Added
+
+- Added class-start detection. iNoti watches the iClicker join prompt and alerts once when it becomes visible, through the existing sound and optional Picture-in-Picture notification paths.
+
 ## 0.1.0
 
-Current release. The manifest version is 0.1.0.
+Previous release. The manifest version is 0.1.0.
 
 ### Changed
 
