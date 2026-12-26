@@ -32,7 +32,7 @@ function fixture(rootFontSize = () => 16) {
   });
   const requestWindow = vi.fn<() => Promise<Window>>();
   const changed = vi.fn();
-  const view = { idle: vi.fn(), question: vi.fn(), ended: vi.fn() };
+  const view = { idle: vi.fn(), session: vi.fn(), question: vi.fn(), ended: vi.fn() };
   const controller = createPipController({ requestWindow }, changed, () => view, rootFontSize);
   return { pip, requestWindow, changed, view, controller };
 }
@@ -327,7 +327,7 @@ it("returns to idle after an answer and keeps the next question eligible", async
     close: vi.fn(),
   });
   const changed = vi.fn();
-  const view = { idle: vi.fn(), question: vi.fn(), ended: vi.fn() };
+  const view = { idle: vi.fn(), session: vi.fn(), question: vi.fn(), ended: vi.fn() };
   let onAnswered!: () => void;
   const controller = createPipController(
     { requestWindow: async () => pip as unknown as Window },
@@ -357,7 +357,7 @@ it("ignores an answer when no question is active", async () => {
     close: vi.fn(),
   });
   const changed = vi.fn();
-  const view = { idle: vi.fn(), question: vi.fn(), ended: vi.fn() };
+  const view = { idle: vi.fn(), session: vi.fn(), question: vi.fn(), ended: vi.fn() };
   let onAnswered!: () => void;
   const controller = createPipController(
     { requestWindow: async () => pip as unknown as Window },
@@ -395,6 +395,65 @@ it("wires the configured view to focus the opener synchronously without closing 
   expect(pip.close).not.toHaveBeenCalled();
   expect(pip.clearInterval).not.toHaveBeenCalled();
   view.idle();
+});
+
+it("shows a class-start alert without question actions and returns to idle after the timeout", async () => {
+  vi.useFakeTimers();
+  const f = fixture();
+  f.requestWindow.mockResolvedValue(f.pip as unknown as Window);
+  await f.controller.open();
+  f.controller.session(123);
+  expect(f.view.session).toHaveBeenCalledExactlyOnceWith(123);
+  expect(f.changed).toHaveBeenLastCalledWith({
+    state: "SESSION_ACTIVE",
+    opening: false,
+  });
+  vi.advanceTimersByTime(QUESTION_END_IDLE_MS);
+  expect(f.view.idle).toHaveBeenCalledTimes(2);
+  expect(f.changed).toHaveBeenLastCalledWith({
+    state: "OPEN_IDLE",
+    opening: false,
+  });
+});
+
+it("replaces a class-start alert with the next question and ignores duplicates", async () => {
+  vi.useFakeTimers();
+  const f = fixture();
+  f.requestWindow.mockResolvedValue(f.pip as unknown as Window);
+  await f.controller.open();
+  f.controller.session(1);
+  f.controller.session(2);
+  expect(f.view.session).toHaveBeenCalledExactlyOnceWith(1);
+  f.controller.question(3);
+  expect(f.view.question).toHaveBeenLastCalledWith(3);
+  vi.advanceTimersByTime(QUESTION_END_IDLE_MS);
+  expect(f.changed).toHaveBeenLastCalledWith({
+    state: "QUESTION_ACTIVE",
+    opening: false,
+  });
+});
+
+it("renders the class-start alert with local detection time and no question controls", () => {
+  const document = new DocumentFake();
+  const view = createPipView(document as unknown as Document);
+  const p = parts(document);
+  view.session(1_700_000_000_000);
+  expect(p.title.textContent).toBe("Class started!");
+  expect(p.brand.textContent).toBe("iNotiClass Started");
+  expect(p.time.children[0]!.textContent).toBe(
+    new Date(1_700_000_000_000).toLocaleTimeString(),
+  );
+  expect(p.time.attributes.get("aria-label")).toBe(
+    "Detected at " + new Date(1_700_000_000_000).toLocaleTimeString(),
+  );
+  expect(p.detail.hidden).toBe(false);
+  expect(p.detail.textContent).toContain("Your instructor started class.");
+  expect(p.elapsed.hidden).toBe(true);
+  expect(p.goToQuestion.hidden).toBe(true);
+  expect(p.answered.hidden).toBe(true);
+  expect(document.body.attributes.get("data-question-active")).toBe("true");
+  view.idle();
+  expect(p.title.textContent).toBe("Waiting for a question");
 });
 
 it("returns the ended screen to idle two minutes after a question ends", async () => {

@@ -10,7 +10,11 @@ import {
 } from "../content/monitoring-control";
 import { watchPulsePreference } from "../shared/alert-preference";
 import { createNewQuestionAlerts } from "../shared/new-question";
-import { requestNewQuestionSound } from "../shared/sound-request";
+import { createSessionStartAlerts } from "../shared/session-start";
+import {
+  requestNewQuestionSound,
+  requestSessionStartSound,
+} from "../shared/sound-request";
 import {
   DEFAULT_SOUND_ID,
   SOUND_OPTIONS,
@@ -38,6 +42,7 @@ function statusText(pip: PipStatus, supported: boolean) {
   if (pip.state === "OPEN_IDLE") return "PiP: open — idle";
   if (pip.state === "QUESTION_ENDED") return "PiP: open — question ended";
   if (pip.state === "QUESTION_ACTIVE") return "PiP: open — question active";
+  if (pip.state === "SESSION_ACTIVE") return "PiP: open — class started";
   return "PiP: available — not open";
 }
 
@@ -180,6 +185,17 @@ function initDevTester() {
     appendLog,
   );
 
+  const sessionAlerts = createSessionStartAlerts(
+    {
+      requestSound: () => requestSessionStartSound(),
+      showSession: (detectedAt) => {
+        preview.session(detectedAt);
+        controller.session(detectedAt);
+      },
+    },
+    appendLog,
+  );
+
   // Sound section: exercises the real request -> worker -> offscreen path and
   // reflects the saved preference the worker reads, without a fake player.
   const soundToggle = required<HTMLInputElement>("sound-alerts");
@@ -271,6 +287,10 @@ function initDevTester() {
   required<HTMLButtonElement>("question").addEventListener("click", () => {
     // Routed through the shared acceptance point so sound and PiP share one decision.
     alerts.accepted(Date.now());
+  });
+
+  required<HTMLButtonElement>("session").addEventListener("click", () => {
+    sessionAlerts.accepted(Date.now());
   });
 
   required<HTMLButtonElement>("ended").addEventListener("click", () => {

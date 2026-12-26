@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { DocumentFake } from "./dom-fake";
+import { DocumentFake, ElementFake } from "./dom-fake";
 import { pipDimensionsInPixels } from "../src/shared/pip-dimensions";
 
 const base = "#/class/11111111-1111-4111-8111-111111111111";
@@ -11,8 +11,44 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function start(hash: string, supported = true) {
+let observers: ObserverFake[] = [];
+class ObserverFake {
+  observed = false;
+  constructor(readonly callback: MutationCallback) {
+    observers.push(this);
+  }
+  observe() {
+    this.observed = true;
+  }
+  disconnect() {
+    this.observed = false;
+  }
+}
+
+function addJoinBox(document: DocumentFake) {
+  const box = new ElementFake();
+  box.tagName = "DIV";
+  box.className = "course-join-container expanded";
+  box.setAttribute("aria-hidden", "false");
+  const inner = new ElementFake();
+  inner.tagName = "DIV";
+  inner.id = "join-inner-container";
+  const button = new ElementFake();
+  button.tagName = "BUTTON";
+  button.id = "btnJoin";
+  inner.append(button);
+  box.append(inner);
+  document.body.append(box);
+  return box;
+}
+
+async function start(
+  hash: string,
+  supported = true,
+  beforeLoad?: (document: DocumentFake) => void,
+) {
   vi.resetModules();
+  observers = [];
   const document = new DocumentFake();
   const pipDocument = new DocumentFake();
   const pip = Object.assign(new EventTarget(), { document: pipDocument, closed: false, close: vi.fn() });
@@ -31,6 +67,8 @@ async function start(hash: string, supported = true) {
   vi.stubGlobal("document", document);
   vi.stubGlobal("window", page);
   vi.stubGlobal("chrome", { runtime: { id: "test-extension", onMessage: { addListener }, sendMessage } });
+  vi.stubGlobal("MutationObserver", ObserverFake);
+  beforeLoad?.(document);
   await import("../src/content/monitor");
   const host = document.elements.find((el) => el.id === "inoti-monitoring-control")!;
   const explanation = () => host.shadow!.children[1]!.children[1]!;
@@ -51,7 +89,14 @@ async function start(hash: string, supported = true) {
     await Promise.resolve();
   };
   const active = () => pipDocument.body.attributes.get("data-question-active") === "true";
+  const mutation = () => {
+    const observer =
+      [...observers].reverse().find((item) => item.observed) ??
+      observers[observers.length - 1];
+    observer?.callback([], observer as unknown as MutationObserver);
+  };
   return {
+    mutation,
     host,
     button,
     explanation,
@@ -285,4 +330,79 @@ it("shows an opening failure and permits explicit retry", async () => {
   expect(app.button.disabled).toBe(false);
   await app.open();
   expect(app.button.hidden).toBe(true);
+});
+
+it("alerts once when the class-start join box becomes visible and resets when hidden", async () => {
+  const app = await start(base);
+  await app.open();
+  const box = addJoinBox(app.document);
+  app.mutation();
+  expect(app.sendMessage).toHaveBeenCalledExactlyOnceWith({
+    type: "SESSION_STARTED_DETECTED",
+  });
+  const center = () => app.pipDocument.body.children[0]!.children[1]!;
+  expect(center().children[0]!.textContent).toBe("Class started!");
+  expect(app.pipDocument.body.attributes.get("data-question-active")).toBe(
+    "true",
+  );
+  // Repeated mutations while the prompt stays visible do not replay the alert.
+  app.mutation();
+  expect(app.sendMessage).toHaveBeenCalledTimes(1);
+  // aria-hidden hides the prompt; showing it again is a new class start.
+  box.setAttribute("aria-hidden", "true");
+  app.mutation();
+  box.setAttribute("aria-hidden", "false");
+  app.mutation();
+  expect(app.sendMessage).toHaveBeenCalledTimes(2);
+  // The next question replaces the class-start alert in the same window.
+  app.navigation(`${base}/poll`);
+  expect(app.sendMessage).toHaveBeenCalledTimes(3);
+  expect(center().children[0]!.textContent).toBe("New iClicker question!");
+});
+
+it("requests a class-start sound with the window closed without opening PiP", async () => {
+  const app = await start(base);
+  addJoinBox(app.document);
+  app.mutation();
+  expect(app.requestWindow).not.toHaveBeenCalled();
+  expect(app.sendMessage).toHaveBeenCalledExactlyOnceWith({
+    type: "SESSION_STARTED_DETECTED",
+  });
+});
+
+it("treats an already-visible join box at page ready as a silent baseline", async () => {
+  const app = await start(base, true, (document) => {
+    addJoinBox(document);
+  });
+  app.mutation();
+  expect(app.sendMessage).not.toHaveBeenCalled();
+  await app.open();
+  expect(app.active()).toBe(false);
+  const box = app.document.querySelector(".course-join-container.expanded")!;
+  box.className = "course-join-container";
+  app.mutation();
+  box.className = "course-join-container expanded";
+  app.mutation();
+  expect(app.sendMessage).toHaveBeenCalledExactlyOnceWith({
+    type: "SESSION_STARTED_DETECTED",
+  });
+});
+
+it("stops watching on pagehide and baselines again after BFCache restore", async () => {
+  const app = await start(base);
+  app.page.dispatchEvent(new Event("pagehide"));
+  const box = addJoinBox(app.document);
+  app.mutation();
+  expect(app.sendMessage).not.toHaveBeenCalled();
+  // Visible at restore time becomes the new baseline without alerting.
+  app.page.dispatchEvent(new Event("pageshow"));
+  app.mutation();
+  expect(app.sendMessage).not.toHaveBeenCalled();
+  box.className = "course-join-container";
+  app.mutation();
+  box.className = "course-join-container expanded";
+  app.mutation();
+  expect(app.sendMessage).toHaveBeenCalledExactlyOnceWith({
+    type: "SESSION_STARTED_DETECTED",
+  });
 });

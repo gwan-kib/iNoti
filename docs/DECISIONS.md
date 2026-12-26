@@ -206,6 +206,22 @@ Choice: when a question ends and the notification window is open, the ended scre
 
 Consequences: the ended screen is no longer persistent; the window returns to the waiting screen about two minutes after the end was detected. Monitoring, sound, the elapsed timer, and manual-answer behavior are unchanged. The duration is fixed with no setting. Real timing/screenshot verification remains manual.
 
+## D019: Class-start alert from the owner-supplied Join prompt
+
+Status: accepted and implemented at the owner's explicit request. Narrows D009's no-DOM-observation rule for this one signal; route question detection and D012 navigation filtering are unchanged.
+
+Context: the student needs to know when the instructor starts class, because iClicker shows a "Your instructor started class." Join prompt on the course overview while the student may be in another tab. The owner supplied the exact prompt markup: `.course-join-container.expanded` with `aria-hidden="false"`, containing `#join-inner-container[role="alert"]` and `#btnJoin`. The overview route (`#/course/<id>/overview`) is not a supported question route, so route detection alone cannot see this event.
+
+Choice: check visibility of that one prompt in `src/content/session-detector.ts`. It must match `.course-join-container.expanded`, contain `#join-inner-container` and `#btnJoin`, not be `hidden` or `aria-hidden="true"`, and not have computed `display: none`, `visibility: hidden|collapse`, or `opacity: 0`. It fails closed if the markup is absent. `src/content/monitor.ts` observes `document` with one `MutationObserver` restricted to child-list/subtree changes and the `class`, `aria-hidden`, `style`, and `hidden` attributes. No polling, text reading, other elements, or network interception are used. The observer runs on any live iClicker page, independent of route state and the optional PiP window, and disconnects on `pagehide`. A prompt visible when the page becomes ready, or after a BFCache `pageshow`, becomes the baseline without alerting. Only a later hidden-to-visible transition is accepted, once, until the prompt hides again.
+
+Delivery: `createSessionStartAlerts` is the single acceptance point for the transition. It requests the configured sound through the generic `SESSION_STARTED_DETECTED` message (same worker/offscreen path, enabled preference, and registry id as questions) and updates the optional window with `controller.session(detectedAt)`. The window shows **Class started!** with the local detection time, no question actions, and returns to idle after the existing two-minute timeout. It never opens a window on its own.
+
+Alternatives: watching the overview route with a new route state would have changed the question route policy and would still not observe the prompt; text matching or broader DOM observation would read more page data than needed; polling adds cost without a need.
+
+Consequences: the alert depends on iClicker's current prompt markup, so a site change can disable class-start alerts without affecting question alerts. A prompt rendered during initial page boot after the observer starts can alert once on refresh. No new permission, storage field, or persistent state is added, and no prompt text is read or logged; diagnostics log only boolean visibility decisions.
+
+Evidence: synthetic detector, monitor lifecycle, controller/view, sound-request, and worker tests. Live iClicker prompt timing and visibility remain manual browser checks.
+
 ## Decisions still required
 
 - Per-question identity, cross-tab duplicate handling, and any future fingerprint policy.

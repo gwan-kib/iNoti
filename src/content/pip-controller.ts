@@ -9,15 +9,19 @@ export interface DocumentPip {
 // PiP presentation state only. Monitoring whether iClicker is observed lives in
 // monitor.ts; a closed window never stops monitoring.
 export type PipState =
-  "CLOSED" | "OPEN_IDLE" | "QUESTION_ACTIVE" | "QUESTION_ENDED";
+  | "CLOSED"
+  | "OPEN_IDLE"
+  | "SESSION_ACTIVE"
+  | "QUESTION_ACTIVE"
+  | "QUESTION_ENDED";
 export interface PipStatus {
   state: PipState;
   opening: boolean;
   issue?: "unsupported" | "failed";
 }
 
-// An ended screen is only useful briefly; return the window to idle afterwards
-// so a later question is not shown against a stale "Question ended" state.
+// An ended or class-start screen is only useful briefly; return the window to
+// idle afterwards so a later event is not shown against a stale alert state.
 export const QUESTION_END_IDLE_MS = 2 * 60 * 1000;
 
 export function documentPip(page: Window): DocumentPip | undefined {
@@ -74,20 +78,20 @@ export function createPipController(
     update({ state: "OPEN_IDLE", opening: false });
     log("PiP -> idle after answer");
   };
-  // The ended screen is transient: after a fixed delay it returns to idle unless
-  // a new question or a close already replaced it.
-  const scheduleIdleAfterEnd = () => {
+  // Transient screens (question ended, class started): after a fixed delay the
+  // window returns to idle unless a newer event or a close already replaced it.
+  const scheduleIdle = (expected: PipState, event: string) => {
     clearIdleTimer();
     idleTimer = setTimeout(() => {
       idleTimer = undefined;
-      if (!pip || !view || status.state !== "QUESTION_ENDED") return;
+      if (!pip || !view || status.state !== expected) return;
       if (pip.closed) {
         close();
         return;
       }
       view.idle();
       update({ state: "OPEN_IDLE", opening: false });
-      log("PiP -> idle after end timeout");
+      log(event);
     }, QUESTION_END_IDLE_MS);
   };
   return {
@@ -150,12 +154,32 @@ export function createPipController(
         update({ state: "CLOSED", opening: false, issue: "failed" });
       }
     },
-    question(detectedAt: number) {
+    session(detectedAt: number) {
       // Optional surface: with no window open this is a no-op, not an error.
       if (
         !pip ||
         !view ||
         (status.state !== "OPEN_IDLE" && status.state !== "QUESTION_ENDED")
+      )
+        return;
+      if (pip.closed) {
+        close();
+        return;
+      }
+      clearIdleTimer();
+      view.session(detectedAt);
+      update({ state: "SESSION_ACTIVE", opening: false });
+      log("PiP -> class started");
+      scheduleIdle("SESSION_ACTIVE", "PiP -> idle after class start timeout");
+    },
+    question(detectedAt: number) {
+      // Optional surface: with no window open this is a no-op, not an error.
+      if (
+        !pip ||
+        !view ||
+        (status.state !== "OPEN_IDLE" &&
+          status.state !== "QUESTION_ENDED" &&
+          status.state !== "SESSION_ACTIVE")
       )
         return;
       if (pip.closed) {
@@ -176,7 +200,7 @@ export function createPipController(
       view.ended(endedAt);
       update({ state: "QUESTION_ENDED", opening: false });
       log("PiP -> question ended");
-      scheduleIdleAfterEnd();
+      scheduleIdle("QUESTION_ENDED", "PiP -> idle after end timeout");
     },
   };
 }

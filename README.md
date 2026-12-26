@@ -4,7 +4,7 @@
 
 <h1 align="center">iNoti</h1>
 
-iNoti is a Chrome extension that tells you the moment a new iClicker question opens, so you don't miss it while you're looking at another tab or window. It watches the iClicker class page you already have open, plays a short sound when a new poll appears, and can show an optional always-on-top notification window with the detected time, a live elapsed timer, and a shortcut back to your iClicker tab.
+iNoti is a Chrome extension that tells you the moment a new iClicker question opens or your instructor starts class, so you don't miss it while you're looking at another tab or window. It watches the iClicker page you already have open, plays a short sound when a new poll appears or the class-start Join prompt becomes visible, and can show an optional always-on-top notification window with the detected time, a live elapsed timer, and a shortcut back to your iClicker tab.
 
 > **Install from the Chrome Web Store** — _link coming soon._
 >
@@ -17,6 +17,7 @@ iClicker questions open inside the class page, but you may be reading notes, a t
 ## Features
 
 - **Automatic monitoring.** While a supported iClicker class tab is open, iNoti starts monitoring by itself. There is no start button.
+- **Class-start alert.** When your instructor starts class, iClicker shows a "Your instructor started class." Join prompt on the course page. iNoti watches for that prompt and plays the selected sound and, if the notification window is open, shows a **Class started!** alert.
 - **Sound alerts.** A short chime plays for each new question. Choose from six sounds and preview any of them from the popup.
 - **Optional notification window.** A small, always-on-top window shows when iNoti detected the question, an elapsed timer, and, during a question, **Go to Question** and **Answered** controls. It is optional: monitoring and sound keep working when it is closed.
 - **Question-ended notice.** When a question closes, the window shows the local end time and returns to waiting about two minutes later.
@@ -31,7 +32,7 @@ iNoti requires desktop Chrome 123 or newer.
 
 ## Using iNoti
 
-1. Open `https://student.iclicker.com` and join a supported class. Monitoring starts automatically, and a small panel on the page confirms it.
+1. Open `https://student.iclicker.com` and sign in. When your instructor starts class and the Join prompt appears, iNoti plays the selected sound and, if the notification window is open, shows **Class started!**. Join the class in iClicker as usual.
 2. When the class moves to a new question, iNoti plays the selected sound. If the notification window is open, it also shows the alert.
 3. To add the visual alert, click **Open notification window** in the on-page panel. Close it from its own title bar whenever you like; monitoring, the sound, and the panel continue.
 4. Answer questions in iClicker as usual. During an active alert, **Go to Question** focuses your iClicker tab without closing the window, and **Answered** returns the window to its waiting screen.
@@ -61,13 +62,14 @@ It does not request `tabs`, `scripting`, `webRequest`, or broad host access. See
 
 ## Privacy
 
-iNoti reads only iClicker URL/hash routes to recognize when a question starts. It never reads or stores question text, answer choices, your answers, grades, or unrelated browsing, and it never submits answers. Preferences stay local to your device and are not synced. The only external requests are the Google Fonts stylesheet and font used for interface icons; no iClicker data is sent. Full details are in [docs/PRIVACY.md](docs/PRIVACY.md).
+iNoti reads only iClicker URL/hash routes to recognize when a question starts, and checks only whether iClicker's class-start Join prompt element is visible. It never reads or stores question text, answer choices, your answers, grades, or unrelated browsing, and it never submits answers. Preferences stay local to your device and are not synced. The only external requests are the Google Fonts stylesheet and font used for interface icons; no iClicker data is sent. Full details are in [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Known limitations
 
 - Desktop Chrome 123 or newer, single iClicker tab.
 - An already-active question present when the page loads is intentionally ignored as the baseline.
-- Detection is route-based: an iClicker poll URL has no per-question ID, so revisiting an old poll can alert again, and a new question without a route change cannot be detected.
+- Question detection is route-based: an iClicker poll URL has no per-question ID, so revisiting an old poll can alert again, and a new question without a route change cannot be detected.
+- Class-start detection depends on iClicker's current Join prompt markup and visibility. If iClicker changes that markup, class-start alerts stop. A Join prompt already visible when the page is ready is treated as a baseline and does not alert; a refresh that renders the prompt after the page is ready can alert once. Class-start alerts work on any live iClicker page, including the course overview, even where the question monitoring panel is hidden.
 - Opening the notification window during an already-active question does not replay the alert or sound.
 - Reloading the iClicker page resumes monitoring once the page loads; leaving the class or closing the tab stops it.
 - Memory Saver, frozen or discarded pages, reconnects, and sound while the iClicker tab is backgrounded or Chrome is minimized are not verified across every system.

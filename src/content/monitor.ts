@@ -1,4 +1,5 @@
 import { isNewPoll, parseRoute, type Route } from "./detector";
+import { isJoinBoxVisible } from "./session-detector";
 import { isNavigationChangedMessage } from "../shared/messages";
 import { logger } from "../shared/logging";
 import {
@@ -11,7 +12,11 @@ import {
   type MonitoringPanelStatus,
 } from "./monitoring-control";
 import { createNewQuestionAlerts } from "../shared/new-question";
-import { requestNewQuestionSound } from "../shared/sound-request";
+import { createSessionStartAlerts } from "../shared/session-start";
+import {
+  requestNewQuestionSound,
+  requestSessionStartSound,
+} from "../shared/sound-request";
 
 const log = logger("content");
 log("loaded");
@@ -48,6 +53,50 @@ const alerts = createNewQuestionAlerts({
   showEnded: (endedAt) => controller.ended(endedAt),
 });
 
+const sessionAlerts = createSessionStartAlerts({
+  requestSound: () => requestSessionStartSound(),
+  showSession: (detectedAt) => controller.session(detectedAt),
+});
+
+// The join prompt appears on the course overview route, which the question
+// route parser treats as UNSUPPORTED. Class-start watch therefore runs on any
+// live iClicker page and is independent of route state and the PiP window.
+let joinBoxWasVisible = false;
+let sessionObserver: MutationObserver | undefined;
+
+function evaluateSessionBox() {
+  if (suspended || !sessionObserver) return;
+  const visible = isJoinBoxVisible(document);
+  if (visible === joinBoxWasVisible) return;
+  joinBoxWasVisible = visible;
+  log("session join box visibility changed", { visible });
+  if (visible) sessionAlerts.accepted(Date.now());
+}
+
+function stopSessionWatch() {
+  sessionObserver?.disconnect();
+  sessionObserver = undefined;
+}
+
+function startSessionWatch() {
+  if (sessionObserver || suspended) return;
+  // Baseline when the page is ready: a prompt already visible at load never
+  // alerts, so a refresh cannot replay a class-start alert. Only a later
+  // hidden-to-visible transition is accepted.
+  joinBoxWasVisible = isJoinBoxVisible(document);
+  log("session baseline", { joinBoxVisible: joinBoxWasVisible });
+  if (typeof MutationObserver !== "function") return;
+  // Event-driven observation of the owner-confirmed join box only. No polling,
+  // no page text, and no other elements are inspected.
+  sessionObserver = new MutationObserver(evaluateSessionBox);
+  sessionObserver.observe(document, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["class", "aria-hidden", "style", "hidden"],
+  });
+}
+
 control.render(panelStatus());
 log("baseline state", { state: previous.state });
 
@@ -55,8 +104,14 @@ function syncControl() {
   if (suspended || previous.state === "UNSUPPORTED") control.hide();
   else if (document.body) control.show();
 }
-// document_start can precede body creation; no DOM observer or polling is needed.
-document.addEventListener("DOMContentLoaded", syncControl, { once: true });
+function onDocumentReady() {
+  syncControl();
+  startSessionWatch();
+}
+// document_start can precede body creation; DOMContentLoaded is not polling.
+if (document.readyState === "loading")
+  document.addEventListener("DOMContentLoaded", onDocumentReady, { once: true });
+else onDocumentReady();
 syncControl();
 
 function evaluateHash(hash: string, source: "hashchange" | "webNavigation") {
@@ -91,17 +146,19 @@ window.addEventListener("hashchange", (event) => {
 });
 window.addEventListener("pagehide", () => {
   suspended = true;
+  stopSessionWatch();
   controller.close();
   control.hide();
 });
 window.addEventListener("pageshow", () => {
-  // A BFCache restore re-establishes the route baseline; monitoring resumes for
-  // a supported route without reopening the window.
+  // A BFCache restore re-establishes the route and join-box baselines;
+  // monitoring resumes without reopening the window.
   if (!suspended) return;
   suspended = false;
   previous = parseRoute(window.location.hash);
   syncControl();
   control.render(panelStatus());
+  startSessionWatch();
 });
 
 chrome.runtime.onMessage.addListener(

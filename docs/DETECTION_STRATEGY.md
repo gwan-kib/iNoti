@@ -38,10 +38,39 @@ Previous state advances before updating the monitoring controller. Consecutive r
 
 Content diagnostics log startup, baseline, navigation source, previous/next states, eligibility, and control visibility. Worker logs distinguish history/fragment observation, forwarding, delivery, and failure. Raw hashes and UUIDs are not logged. The route parser/transition policy is unchanged; D013 replaces delivery with user-started PiP.
 
+## Class-start join prompt (D019)
+
+The project owner supplied the iClicker course-overview markup for the class-start prompt:
+
+```html
+<div class="course-join-container expanded" aria-hidden="false">
+  <div id="join-inner-container" role="alert">
+    <div class="join-title-box"><span class="join-title">Your instructor started class.</span></div>
+    <div class="join-button-container"><button id="btnJoin" class="join-button">Join</button></div>
+  </div>
+</div>
+```
+
+`src/content/session-detector.ts` checks that one prompt only. It matches `.course-join-container.expanded`, requires both `#join-inner-container` and `#btnJoin` inside it, rejects `hidden`, `aria-hidden="true"`, and computed `display: none`, `visibility: hidden|collapse`, and `opacity: 0`, and fails closed when the markup is absent. No prompt text or other page content is read.
+
+`src/content/monitor.ts` uses one `MutationObserver` on the document (child lists/subtree plus `class`, `aria-hidden`, `style`, and `hidden` attributes). There is no polling. The watcher is independent of route state because the prompt appears on the course overview route, which the question parser marks `UNSUPPORTED`. It is active on any live iClicker page, disconnects on `pagehide`, and re-baselines on `pageshow`.
+
+| Join-prompt observation                                 | Candidate class start |
+| ------------------------------------------------------- | --------------------- |
+| Prompt already visible at page ready or BFCache restore | No (baseline)         |
+| Hidden to visible after baseline                        | Yes, once             |
+| Repeated mutations while visible                        | No                    |
+| Visible to hidden                                       | No; resets for a later start |
+| Route, class, or window changes                         | No                    |
+
+A candidate runs the single `createSessionStartAlerts` fan-out: request the configured sound with `SESSION_STARTED_DETECTED` and update an already-open PiP to **Class started!** with the local detection time. It never opens PiP. The alert returns to idle after the shared two-minute timeout.
+
 ## Boundaries
 
-This is route-transition detection, not question identity. Manually navigating back into a poll from waiting/closed can alert again; an unchanged poll URL cannot reveal a new question. Initial active observation deliberately misses the already-open question to avoid refresh alerts.
+Question detection is route-transition detection, not question identity. Manually navigating back into a poll from waiting/closed can alert again; an unchanged poll URL cannot reveal a new question. Initial active observation deliberately misses the already-open question to avoid refresh alerts.
 
 Multiple tabs may each alert; there is no global deduplication, reconnect policy, or persistent state. An event lost before the content receiver is ready is logged but not replayed; a later active route alone does not prove a new poll. Cross-source ordering across multiple rapid distinct transitions still needs browser testing. Quiz support remains deferred. DOM/network detection would require new evidence and a separate decision.
 
-See [tests and manual verification](TESTING.md), [architecture](ARCHITECTURE.md), and D009/D012/D013 in [decisions](DECISIONS.md).
+Class-start detection is DOM-based and depends on iClicker's current prompt markup; a site change can disable it without affecting question alerts. A prompt rendered during initial page boot after the observer starts can alert once on refresh.
+
+See [tests and manual verification](TESTING.md), [architecture](ARCHITECTURE.md), and D009/D012/D013/D019 in [decisions](DECISIONS.md).

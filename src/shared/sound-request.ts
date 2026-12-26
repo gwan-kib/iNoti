@@ -2,6 +2,7 @@ import { logger } from "./logging";
 import type {
   NewQuestionDetectedMessage,
   PreviewSoundMessage,
+  SessionStartedDetectedMessage,
 } from "./messages";
 
 export type MessageSender = (message: unknown) => Promise<unknown> | void;
@@ -39,6 +40,20 @@ export function requestNewQuestionSound(
   send(
     sender,
     { type: "NEW_QUESTION_DETECTED" } satisfies NewQuestionDetectedMessage,
+    log,
+  );
+}
+
+// Ask the worker to consider a sound alert for a detected class start. Like the
+// question request, it carries only the event type and no page data.
+export function requestSessionStartSound(
+  sender: MessageSender = defaultSender,
+  log = logger("content"),
+) {
+  log("session sound requested");
+  send(
+    sender,
+    { type: "SESSION_STARTED_DETECTED" } satisfies SessionStartedDetectedMessage,
     log,
   );
 }
