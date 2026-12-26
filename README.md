@@ -35,7 +35,7 @@ iNoti requires desktop Chrome 123 or newer.
 
 1. Open `https://student.iclicker.com` and sign in. When your instructor starts class and the Join prompt appears, iNoti plays the selected sound and, if the notification window is open, shows **Class started!**. Join the class in iClicker as usual, or turn on **Auto join class** in the popup to click Join for you.
 2. When the class moves to a new question, iNoti plays the selected sound. If the notification window is open, it also shows the alert.
-3. To add the visual alert, click **Open notification window** in the on-page panel. Close it from its own title bar whenever you like; monitoring, the sound, and the panel continue.
+3. To add the visual alert, click **Open notification window** in the on-page panel. Drag the panel by its top bar to move it anywhere in the tab. Close the window from its own title bar whenever you like; monitoring, the sound, and the panel continue.
 4. Answer questions in iClicker as usual. During an active alert, **Go to Question** focuses your iClicker tab without closing the window, and **Answered** returns the window to its waiting screen.
 5. Open the iNoti toolbar icon (or the Settings gear in the panel on Chrome 127+) to change your preferences.
 

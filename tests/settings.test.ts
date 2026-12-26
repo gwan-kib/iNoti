@@ -29,6 +29,59 @@ it.each([true, false])(
   },
 );
 
+it("drags the monitoring panel by its brand row and clamps it inside the viewport", () => {
+  const document = new DocumentFake();
+  Object.assign(document, {
+    defaultView: { innerWidth: 1000, innerHeight: 800 },
+  });
+  createMonitoringControl(document as unknown as Document, vi.fn());
+  const host = document.elements.find(
+    (element) => element.id === "inoti-monitoring-control",
+  )!;
+  const brand = host.shadow!.children[1]!.children[0]!;
+  Object.assign(host, {
+    getBoundingClientRect: () => ({
+      left: 700,
+      top: 300,
+      width: 256,
+      height: 192,
+    }),
+  });
+  Object.assign(brand, {
+    setPointerCapture: vi.fn(),
+    releasePointerCapture: vi.fn(),
+    hasPointerCapture: vi.fn(() => true),
+  });
+  const pointer = (type: string, clientX: number, clientY: number) =>
+    brand.dispatchEvent(
+      Object.assign(new Event(type), {
+        clientX,
+        clientY,
+        pointerId: 1,
+        button: 0,
+      }),
+    );
+  const style = host.style as unknown as Record<string, string>;
+  pointer("pointerdown", 720, 320);
+  expect(host.getAttribute("data-dragging")).toBe("true");
+  pointer("pointermove", 620, 420);
+  expect(style.left).toBe("600px");
+  expect(style.top).toBe("400px");
+  expect(style.right).toBe("auto");
+  expect(style.transform).toBe("none");
+  // Clamp to the right/bottom and then left/top viewport edges.
+  pointer("pointermove", 2000, 2000);
+  expect(style.left).toBe("744px");
+  expect(style.top).toBe("608px");
+  pointer("pointermove", -2000, -2000);
+  expect(style.left).toBe("0px");
+  expect(style.top).toBe("0px");
+  pointer("pointerup", 0, 0);
+  expect(host.getAttribute("data-dragging")).toBeNull();
+  pointer("pointermove", 500, 500);
+  expect(style.left).toBe("0px");
+});
+
 it("sends only the settings action and checks the acknowledgement", async () => {
   const sendMessage = vi.fn().mockResolvedValue({ ok: true });
   vi.stubGlobal("chrome", { runtime: { sendMessage } });

@@ -91,6 +91,7 @@ export function createMonitoringControl(
   panel.setAttribute("aria-label", "iNoti notifications");
   const brand = document.createElement("div");
   brand.className = "monitoring-brand";
+  brand.title = "Drag to move iNoti";
   const brandText = document.createElement("span");
   brandText.className = "monitoring-brand-text";
   brandText.textContent = "iNoti";
@@ -156,6 +157,68 @@ export function createMonitoringControl(
   panel.append(brand, explanation, button);
   panel.append(settingsNotice);
   root.append(style, panel);
+
+  // Drag the fixed host by its brand row. The first move switches from the
+  // stylesheet's right/top anchor to explicit left/top, then clamps to the
+  // viewport so the panel cannot be dragged out of reach. Position lasts for
+  // this page only and is not persisted.
+  let drag:
+    | {
+        pointerId: number;
+        startX: number;
+        startY: number;
+        left: number;
+        top: number;
+        width: number;
+        height: number;
+      }
+    | undefined;
+  const endDrag = (event: PointerEvent) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (brand.hasPointerCapture?.(drag.pointerId))
+      brand.releasePointerCapture?.(drag.pointerId);
+    drag = undefined;
+    host.removeAttribute("data-dragging");
+  };
+  brand.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    // The Settings button lives in the brand row and must stay clickable.
+    if ((event.target as Element | null)?.closest?.("button")) return;
+    const rect = host.getBoundingClientRect();
+    drag = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      left: rect.left,
+      top: rect.top,
+      width: rect.width,
+      height: rect.height,
+    };
+    try {
+      brand.setPointerCapture?.(event.pointerId);
+    } catch {
+      // Pointer capture is an enhancement; drag still works without it.
+    }
+    host.setAttribute("data-dragging", "true");
+    event.preventDefault();
+  });
+  brand.addEventListener("pointermove", (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    let left = drag.left + event.clientX - drag.startX;
+    let top = drag.top + event.clientY - drag.startY;
+    const view = document.defaultView;
+    if (view && view.innerWidth > 0 && view.innerHeight > 0) {
+      left = Math.min(Math.max(0, left), Math.max(0, view.innerWidth - drag.width));
+      top = Math.min(Math.max(0, top), Math.max(0, view.innerHeight - drag.height));
+    }
+    host.style.left = `${left}px`;
+    host.style.top = `${top}px`;
+    host.style.right = "auto";
+    host.style.transform = "none";
+    event.preventDefault();
+  });
+  brand.addEventListener("pointerup", endDrag);
+  brand.addEventListener("pointercancel", endDrag);
 
   return {
     show() {
