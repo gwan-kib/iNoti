@@ -42,6 +42,7 @@ iNoti/
 │   └── shared/
 │       ├── alert-preference.ts        # pulse preference storage boundary
 │       ├── sound-preference.ts        # sound on/off + selected id
+│       ├── auto-join-preference.ts    # auto-join on/off preference
 │       ├── sounds.ts                  # the only source of sound ids/paths
 │       ├── sound-request.ts           # content/tester -> worker sound request
 │       ├── settings-request.ts        # content -> worker OPEN_SETTINGS request
@@ -77,7 +78,7 @@ The optional `dev-testing/` folder at the repository root holds local, Git-ignor
 | `manifest.json`                       | Chrome 123 minimum, exact student-site match, `webNavigation`/`storage`/`offscreen` permissions, classic worker, local icon.                                            |
 | `src/content/detector.ts`             | Pure route parser and same-class transition decision. No Chrome APIs, no DOM.                                                                                          |
 | `src/content/monitor.ts`              | Per-page route baseline, shared `hashchange`/message evaluation, monitoring lifecycle, single new-question and class-start acceptance points, join-prompt observer, panel and controller wiring. |
-| `src/content/session-detector.ts`     | Pure visibility check for the owner-supplied class-start Join prompt; no text reading or side effects. |
+| `src/content/session-detector.ts`     | Visibility check and Join-button click helper for the owner-supplied class-start Join prompt; no text reading. |
 | `src/content/monitoring-control.ts`   | Namespaced 15rem × 10rem panel in a closed shadow root; reports monitoring and window state; only opens/closes the window.                                             |
 | `src/content/pip-controller.ts`       | Optional-window API detection, user-gesture request, pending-open guard, window reference, presentation state, close and cleanup. Never decides monitoring.            |
 | `src/content/pip-view.ts`, `pip-view.css`, `configured-pip-view.ts` | Generic idle/alert/ended DOM and local time rendering; `configured-pip-view.ts` adds opener-owned callbacks for Go to Question and Answered. Stylesheet is injected into the dynamic PiP document. |
@@ -86,6 +87,7 @@ The optional `dev-testing/` folder at the repository root holds local, Git-ignor
 | `src/shared/messages.ts`              | Validated `NAVIGATION_CHANGED`, `NEW_QUESTION_DETECTED`, `SESSION_STARTED_DETECTED`, `PREVIEW_SOUND`, `PLAY_SOUND`, and `OPEN_SETTINGS` contracts. |
 | `src/shared/sounds.ts`                | Central sound registry; the only source of sound file paths and ids.                                                                                                    |
 | `src/shared/sound-preference.ts`      | Local `soundEnabled`/`selectedSoundId` schema and lenient fallback.                                                                                                     |
+| `src/shared/auto-join-preference.ts`  | Local `autoJoinClass` boolean, off by default, with live storage updates for the content script.                                                                        |
 | `src/shared/sound-request.ts`         | Content/tester → worker sound request; sends no path or user data.                                                                                                      |
 | `src/shared/settings-request.ts`      | Content → worker `OPEN_SETTINGS` request.                                                                                                                               |
 | `src/shared/logging.ts`               | Privacy-safe content/worker/pip/offscreen diagnostics.                                                                                                                  |
@@ -140,6 +142,7 @@ The worker has no monitoring state: it only forwards route changes and delivers 
 7. Leaving the class/session, changing class, an unsupported route, or opener `pagehide` closes the window and clears references. A generation token closes stale pending opens; a late old-window close cannot affect a newer window. BFCache restoration re-establishes the route baseline without reopening the window. Unsupported Document PiP or an opening failure shows a clear panel state while monitoring and sound continue; failure can be retried with another click.
 
 8. Class-start watch is separate from route monitoring. On any live iClicker page (including the unsupported course overview route), the content script checks the owner-supplied Join prompt when the page is ready and observes document mutations limited to child lists and the `class`, `aria-hidden`, `style`, and `hidden` attributes. Only a hidden-to-visible transition accepts a class start. It runs the single `createSessionStartAlerts` fan-out: `requestSessionStartSound()` asks the worker for the configured sound and `controller.session(detectedAt)` updates the window only if it is open. The window shows **Class started!** with local detection time and no question actions, then returns to idle after two minutes. Repeated visible checks, a prompt already visible at baseline, route changes, and the window being closed never alert. `pagehide` disconnects the observer; `pageshow` re-baselines it.
+9. On the course overview (`#/course/<id>/overview`), the same on-page panel shows a short watching widget while the Join prompt is hidden: **No active session. iNoti is watching and will alert you.** It has no notification-window button. It hides while the Join prompt is visible and returns when the prompt hides. Other unsupported routes keep the panel hidden, and question-route monitoring is unchanged.
 
 ## Sound alerts
 

@@ -24,13 +24,21 @@ export interface MonitoringPanelStatus {
   // True while this page is observing a supported iClicker class/session. It is
   // independent of the optional notification window.
   monitoring: boolean;
+  // True on a course overview while waiting for the class-start Join prompt.
+  // The panel then shows only the watching message and no window button.
+  watching?: boolean;
   // Notification-window presentation state only.
   pip: PipStatus;
 }
 
 // Copy stays a normalized state/failure category: never surface arbitrary errors,
 // routes, or identifiers from the page.
-function explanationFor({ monitoring, pip }: MonitoringPanelStatus): string {
+function explanationFor({
+  monitoring,
+  watching,
+  pip,
+}: MonitoringPanelStatus): string {
+  if (watching) return "No active session. iNoti is watching and will alert you.";
   if (pip.issue === "unsupported")
     return "Notification window needs desktop Chrome 123 or newer.";
   if (pip.issue === "failed")
@@ -45,7 +53,10 @@ function explanationFor({ monitoring, pip }: MonitoringPanelStatus): string {
 }
 
 // Lets the stylesheet target each state without separate elements.
-function stateKey({ monitoring, pip }: MonitoringPanelStatus): string {
+function stateKey(
+  { monitoring, watching, pip }: MonitoringPanelStatus,
+): string {
+  if (watching) return "watching";
   if (pip.issue) return pip.issue;
   if (pip.opening) return "opening";
   if (!monitoring) return "unmonitored";
@@ -163,7 +174,9 @@ export function createMonitoringControl(
       // The window is closed from its own title bar, so the panel offers no close
       // action: remove the button entirely while the window is open.
       const open = status.pip.state !== "CLOSED";
-      button.hidden = open;
+      // The course overview has no class session yet, so the window button is
+      // removed there; only the watching message remains.
+      button.hidden = open || Boolean(status.watching);
       button.disabled =
         status.pip.opening || status.pip.issue === "unsupported";
       label.textContent =

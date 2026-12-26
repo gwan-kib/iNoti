@@ -1,5 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { isJoinBoxVisible } from "../src/content/session-detector";
+import {
+  clickJoinButton,
+  isJoinBoxVisible,
+} from "../src/content/session-detector";
 import { DocumentFake, ElementFake } from "./dom-fake";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -67,6 +70,39 @@ it.each([
 ])("treats computed style %j as not visible", (style) => {
   vi.stubGlobal("getComputedStyle", () => style);
   expect(isJoinBoxVisible(joinBox() as unknown as Document)).toBe(false);
+});
+
+it("clicks the Join button once when the prompt is visible", () => {
+  const document = joinBox();
+  const click = vi.spyOn(document.querySelector("#btnJoin")!, "click");
+  expect(clickJoinButton(document as unknown as Document)).toBe(true);
+  expect(click).toHaveBeenCalledOnce();
+});
+
+it.each([
+  ["collapsed class", { className: "course-join-container" }],
+  ["aria-hidden true", { ariaHidden: "true" }],
+  ["hidden attribute", { hidden: true }],
+] as const)("does not click Join for %s", (_name, options) => {
+  const document = joinBox(options);
+  const click = vi.spyOn(document.querySelector("#btnJoin")!, "click");
+  expect(clickJoinButton(document as unknown as Document)).toBe(false);
+  expect(click).not.toHaveBeenCalled();
+});
+
+it("does not click Join when the button is missing", () => {
+  const document = joinBox({ withButton: false });
+  expect(clickJoinButton(document as unknown as Document)).toBe(false);
+});
+
+it("does not click a disabled Join button or a missing prompt", () => {
+  const document = joinBox();
+  const button = document.querySelector("#btnJoin")!;
+  const click = vi.spyOn(button, "click");
+  button.disabled = true;
+  expect(clickJoinButton(document as unknown as Document)).toBe(false);
+  expect(click).not.toHaveBeenCalled();
+  expect(clickJoinButton(new DocumentFake() as unknown as Document)).toBe(false);
 });
 
 it("accepts a visible box under unrelated computed styles", () => {

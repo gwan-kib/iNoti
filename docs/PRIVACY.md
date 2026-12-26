@@ -12,7 +12,7 @@ iNoti is designed to minimize data access.
 - iNoti processes supported iClicker URL/hash routes locally to determine whether a class is waiting, a question is active, or a question has ended.
 - iNoti checks only whether iClicker's class-start Join prompt element is currently visible, so it can alert when the instructor starts class. It does not read that prompt's text or other page content.
 - iNoti does not read or store question text, answer choices, submitted answers, grades, student identity, or unrelated browsing activity.
-- iNoti does not submit answers or otherwise act on a user's behalf in iClicker.
+- iNoti does not submit answers. If the user turns on the optional **Auto join class** setting, iNoti clicks the Join button once when the class-start prompt becomes visible.
 - iNoti does not use analytics, advertising, tracking, or developer-operated data collection servers.
 - User preferences are stored locally on the user's device.
 
@@ -28,15 +28,16 @@ iNoti does not store a browsing history, query Chrome's history database, or mon
 
 ### Class-start prompt visibility
 
-To alert when the instructor starts class, iNoti watches the iClicker student page for the appearance of the class-start Join prompt element (its container, inner container, and Join button). It checks only that element's presence and visibility attributes and styles; it does not read or store the prompt text, student answers, or other page content. This check runs locally, sends only a generic "class started" event to the extension's own sound player, and is not logged with page content or identifiers.
+To alert when the instructor starts class, iNoti watches the iClicker student page for the appearance of the class-start Join prompt element (its container, inner container, and Join button). It checks only that element's presence and visibility attributes and styles; it does not read or store the prompt text, student answers, or other page content. This check runs locally, sends only a generic "class started" event to the extension's own sound player, and is not logged with page content or identifiers. If the user turns on **Auto join class**, iNoti also clicks that same Join button once for an accepted prompt appearance. It clicks no other element and reads no prompt text.
 
 ### Extension preferences
 
 iNoti stores the following preferences in `chrome.storage.local`:
 
 - whether sound alerts are enabled;
-- which bundled notification sound is selected; and
-- whether the visual alert uses a pulsing background.
+- which bundled notification sound is selected;
+- whether the visual alert uses a pulsing background; and
+- whether **Auto join class** is enabled.
 
 These settings remain on the user's device and are not synced by iNoti to an external server.
 
@@ -68,7 +69,7 @@ The limited information processed by iNoti is used only to provide the extension
 
 1. determine whether the user is on a supported iClicker class route;
 2. detect a transition into a new answerable question;
-3. detect when iClicker's class-start Join prompt becomes visible;
+3. detect when iClicker's class-start Join prompt becomes visible, and click its Join button when **Auto join class** is enabled;
 4. play the user's selected notification sound;
 5. update the optional visual notification window; and
 6. remember the user's local extension preferences.
@@ -95,7 +96,7 @@ Navigation events are filtered to the top-level `https://student.iclicker.com` o
 
 ### `storage`
 
-The `storage` permission is used only to save local extension preferences such as sound selection, sound enabled/disabled state, and the visual pulse setting.
+The `storage` permission is used only to save local extension preferences such as sound selection, sound enabled/disabled state, the visual pulse setting, and the auto-join setting.
 
 ### `offscreen`
 

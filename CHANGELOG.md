@@ -7,6 +7,8 @@ Current release. The manifest version is 0.1.1.
 ### Added
 
 - Added class-start detection. iNoti watches the iClicker join prompt and alerts once when it becomes visible, through the existing sound and optional Picture-in-Picture notification paths.
+- Added an on-page widget on the iClicker course overview. While the join prompt is hidden, it reads "No active session. iNoti is watching and will alert you." and hides when the prompt is visible.
+- Added an **Auto join class** popup option (off by default). When it is on, iNoti clicks the Join button once each time the class-start prompt becomes visible after the baseline. The setting is stored locally as `autoJoinClass`.
 
 ## 0.1.0
 

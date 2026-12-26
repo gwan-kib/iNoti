@@ -10,6 +10,10 @@ import {
   soundEnabled,
 } from "../shared/sound-preference";
 import {
+  AUTO_JOIN_KEY,
+  autoJoinEnabled,
+} from "../shared/auto-join-preference";
+import {
   DEFAULT_SOUND_ID,
   SOUND_OPTIONS,
   resolveSoundId,
@@ -72,6 +76,20 @@ export function bindSoundSetting(
     storage,
     SOUND_ENABLED_KEY,
     soundEnabled,
+  );
+}
+
+export function bindAutoJoinSetting(
+  input: HTMLInputElement,
+  status: HTMLElement,
+  storage: PreferenceStorage,
+) {
+  return bindBooleanSetting(
+    input,
+    status,
+    storage,
+    AUTO_JOIN_KEY,
+    autoJoinEnabled,
   );
 }
 
@@ -151,6 +169,10 @@ function initPopup() {
   const soundInput = document.querySelector<HTMLInputElement>("#sound-alerts");
   if (soundInput && status && storage)
     void bindSoundSetting(soundInput, status, storage);
+  const autoJoinInput =
+    document.querySelector<HTMLInputElement>("#auto-join");
+  if (autoJoinInput && status && storage)
+    void bindAutoJoinSetting(autoJoinInput, status, storage);
   const soundChoice =
     document.querySelector<HTMLSelectElement>("#sound-choice");
   if (soundChoice) {

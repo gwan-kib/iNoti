@@ -58,6 +58,7 @@ export class ElementFake extends EventTarget {
   remove() {
     this.isConnected = false;
   }
+  click() {}
   attachShadow() {
     this.shadow = new ElementFake();
     return this.shadow;

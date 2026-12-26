@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { isNewPoll, parseRoute } from "../src/content/detector";
+import {
+  isCourseOverview,
+  isNewPoll,
+  parseRoute,
+} from "../src/content/detector";
 
 const base = "#/class/11111111-1111-4111-8111-111111111111";
 const question = "22222222-2222-4222-8222-222222222222";
@@ -21,6 +25,27 @@ describe("route parsing", () => {
     ["", "UNSUPPORTED"],
   ])("parses %s as %s", (hash, state) => {
     expect(parseRoute(hash)).toMatchObject({ state });
+  });
+});
+
+describe("course overview detection", () => {
+  it.each([
+    "#/course/33333333-3333-4333-8333-333333333333/overview",
+    "#/course/33333333-3333-4333-8333-333333333333/OVERVIEW",
+  ])("recognizes %s", (hash) => {
+    expect(isCourseOverview(hash)).toBe(true);
+  });
+
+  it.each([
+    "#/course/not-a-uuid/overview",
+    "#/course/33333333-3333-4333-8333-333333333333",
+    "#/course/33333333-3333-4333-8333-333333333333/overview/extra",
+    "#/course/33333333-3333-4333-8333-333333333333/overview?extra=true",
+    base,
+    "#/home",
+    "",
+  ])("does not recognize %s as a course overview", (hash) => {
+    expect(isCourseOverview(hash)).toBe(false);
   });
 });
 

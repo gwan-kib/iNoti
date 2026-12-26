@@ -4,6 +4,8 @@ import { pipDimensionsInPixels } from "../src/shared/pip-dimensions";
 
 const base = "#/class/11111111-1111-4111-8111-111111111111";
 const closed = `${base}/question/22222222-2222-4222-8222-222222222222`;
+const overview = "#/course/33333333-3333-4333-8333-333333333333/overview";
+const watchingCopy = "No active session. iNoti is watching and will alert you.";
 const monitoringCopy = "iNoti is monitoring this class. Open the notification window for visual alerts.";
 const alertsOpenCopy = "iNoti is monitoring this class. Do not close the iClicker tab.";
 afterEach(() => {
@@ -46,6 +48,7 @@ async function start(
   hash: string,
   supported = true,
   beforeLoad?: (document: DocumentFake) => void,
+  autoJoin = false,
 ) {
   vi.resetModules();
   observers = [];
@@ -63,10 +66,26 @@ async function start(
   });
   const addListener = vi.fn();
   const sendMessage = vi.fn().mockResolvedValue(undefined);
+  const storageListeners: ((changes: Record<string, unknown>, area: string) => void)[] = [];
+  const storageGet = vi.fn().mockResolvedValue({ autoJoinClass: autoJoin });
+  const setAutoJoin = (value: boolean) => {
+    for (const listener of storageListeners)
+      listener({ autoJoinClass: { newValue: value } }, "local");
+  };
   vi.stubGlobal("getComputedStyle", () => ({ fontSize: "16px" }));
   vi.stubGlobal("document", document);
   vi.stubGlobal("window", page);
-  vi.stubGlobal("chrome", { runtime: { id: "test-extension", onMessage: { addListener }, sendMessage } });
+  vi.stubGlobal("chrome", {
+    runtime: { id: "test-extension", onMessage: { addListener }, sendMessage },
+    storage: {
+      local: { get: storageGet },
+      onChanged: {
+        addListener: (listener: (changes: Record<string, unknown>, area: string) => void) =>
+          storageListeners.push(listener),
+        removeListener: vi.fn(),
+      },
+    },
+  });
   vi.stubGlobal("MutationObserver", ObserverFake);
   beforeLoad?.(document);
   await import("../src/content/monitor");
@@ -112,6 +131,7 @@ async function start(
     pipDocument,
     page,
     document,
+    setAutoJoin,
   };
 }
 
@@ -126,6 +146,50 @@ it("shows the monitoring panel only on supported routes and reflects the window 
   expect(app.button.textContent).toBe("Open notification window");
   app.navigation("");
   expect(app.host.isConnected).toBe(false);
+});
+
+it("shows the watching widget on the course overview while the join box is hidden", async () => {
+  const app = await start(overview);
+  expect(app.host.isConnected).toBe(true);
+  expect(app.explanation().textContent).toBe(watchingCopy);
+  expect(app.explanation().attributes.get("data-state")).toBe("watching");
+  expect(app.button.hidden).toBe(true);
+  const box = addJoinBox(app.document);
+  app.mutation();
+  expect(app.sendMessage).toHaveBeenCalledExactlyOnceWith({
+    type: "SESSION_STARTED_DETECTED",
+  });
+  // The session is active while the prompt is visible, so the widget hides.
+  expect(app.host.isConnected).toBe(false);
+  box.setAttribute("aria-hidden", "true");
+  app.mutation();
+  expect(app.host.isConnected).toBe(true);
+  expect(app.explanation().textContent).toBe(watchingCopy);
+  app.navigation("#/home");
+  expect(app.host.isConnected).toBe(false);
+});
+
+it("hides the watching widget when the join box is already visible at page ready", async () => {
+  const app = await start(overview, true, (document) => {
+    addJoinBox(document);
+  });
+  app.mutation();
+  expect(app.sendMessage).not.toHaveBeenCalled();
+  expect(app.host.isConnected).toBe(false);
+  const box = app.document.querySelector(".course-join-container.expanded")!;
+  box.setAttribute("aria-hidden", "true");
+  app.mutation();
+  expect(app.host.isConnected).toBe(true);
+  expect(app.explanation().textContent).toBe(watchingCopy);
+});
+
+it("shows the watching widget after BFCache restore on the course overview", async () => {
+  const app = await start(overview);
+  app.page.dispatchEvent(new Event("pagehide"));
+  expect(app.host.isConnected).toBe(false);
+  app.page.dispatchEvent(new Event("pageshow"));
+  expect(app.host.isConnected).toBe(true);
+  expect(app.explanation().textContent).toBe(watchingCopy);
 });
 
 it("opens the window synchronously once per user action, suppressing duplicate pending clicks", async () => {
@@ -386,6 +450,54 @@ it("treats an already-visible join box at page ready as a silent baseline", asyn
   expect(app.sendMessage).toHaveBeenCalledExactlyOnceWith({
     type: "SESSION_STARTED_DETECTED",
   });
+});
+
+it("clicks Join once per accepted class start when auto join is on", async () => {
+  const app = await start(base, true, undefined, true);
+  await Promise.resolve();
+  const box = addJoinBox(app.document);
+  const click = vi.spyOn(box.querySelector("#btnJoin")!, "click");
+  app.mutation();
+  expect(click).toHaveBeenCalledOnce();
+  // Repeated mutations while the prompt stays visible never click again.
+  app.mutation();
+  expect(click).toHaveBeenCalledOnce();
+  // Hide and show again is a new class start, so one more click is allowed.
+  box.setAttribute("aria-hidden", "true");
+  app.mutation();
+  box.setAttribute("aria-hidden", "false");
+  app.mutation();
+  expect(click).toHaveBeenCalledTimes(2);
+});
+
+it("does not click Join when auto join is off and honors a live toggle", async () => {
+  const app = await start(base);
+  await Promise.resolve();
+  const box = addJoinBox(app.document);
+  const click = vi.spyOn(box.querySelector("#btnJoin")!, "click");
+  app.mutation();
+  expect(click).not.toHaveBeenCalled();
+  app.setAutoJoin(true);
+  box.setAttribute("aria-hidden", "true");
+  app.mutation();
+  box.setAttribute("aria-hidden", "false");
+  app.mutation();
+  expect(click).toHaveBeenCalledOnce();
+});
+
+it("does not click a Join button that is already visible at page ready", async () => {
+  const app = await start(
+    base,
+    true,
+    (document) => {
+      addJoinBox(document);
+    },
+    true,
+  );
+  await Promise.resolve();
+  const click = vi.spyOn(app.document.querySelector("#btnJoin")!, "click");
+  app.mutation();
+  expect(click).not.toHaveBeenCalled();
 });
 
 it("stops watching on pagehide and baselines again after BFCache restore", async () => {

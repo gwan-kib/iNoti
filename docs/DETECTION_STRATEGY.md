@@ -65,6 +65,10 @@ The project owner supplied the iClicker course-overview markup for the class-sta
 
 A candidate runs the single `createSessionStartAlerts` fan-out: request the configured sound with `SESSION_STARTED_DETECTED` and update an already-open PiP to **Class started!** with the local detection time. It never opens PiP. The alert returns to idle after the shared two-minute timeout.
 
+If the popup's **Auto join class** setting (`autoJoinClass`, off by default) is on, the same accepted transition clicks `#btnJoin` inside that visible prompt once. `clickJoinButton` rechecks visibility and refuses a missing or disabled button. A baseline prompt and repeated mutations while the prompt stays visible never click. The click is a convenience only: iClicker still decides whether the join succeeds, and the user must be signed in.
+
+On the iClicker course overview (`#/course/<id>/overview`, matched by `isCourseOverview` in `src/content/detector.ts`), the on-page panel shows a short watching widget while the Join prompt is hidden: **No active session. iNoti is watching and will alert you.** It has no notification-window button. It hides while the Join prompt is visible and returns when the prompt hides. The widget is independent of the notification window and adds no new route state, observer, or data collection.
+
 ## Boundaries
 
 Question detection is route-transition detection, not question identity. Manually navigating back into a poll from waiting/closed can alert again; an unchanged poll URL cannot reveal a new question. Initial active observation deliberately misses the already-open question to avoid refresh alerts.

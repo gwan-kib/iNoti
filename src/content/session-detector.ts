@@ -30,3 +30,16 @@ export function isJoinBoxVisible(root: Document): boolean {
   }
   return true;
 }
+
+// Clicks the Join button inside the visible prompt. Returns false when the
+// prompt is not visible or the button is disabled, so a hidden or stale
+// button is never clicked.
+export function clickJoinButton(root: Document): boolean {
+  if (!isJoinBoxVisible(root)) return false;
+  const button = root
+    .querySelector<HTMLElement>(JOIN_BOX_SELECTOR)
+    ?.querySelector<HTMLButtonElement>("#btnJoin");
+  if (!button || button.disabled) return false;
+  button.click();
+  return true;
+}

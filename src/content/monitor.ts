@@ -1,6 +1,12 @@
-import { isNewPoll, parseRoute, type Route } from "./detector";
-import { isJoinBoxVisible } from "./session-detector";
+import {
+  isCourseOverview,
+  isNewPoll,
+  parseRoute,
+  type Route,
+} from "./detector";
+import { clickJoinButton, isJoinBoxVisible } from "./session-detector";
 import { isNavigationChangedMessage } from "../shared/messages";
+import { watchAutoJoinPreference } from "../shared/auto-join-preference";
 import { logger } from "../shared/logging";
 import {
   createPipController,
@@ -25,14 +31,25 @@ log("loaded");
 // class route it keeps observing, whether or not the notification window is
 // open. The window is an optional visual surface, not a monitoring switch.
 let previous: Route = parseRoute(window.location.hash);
+let courseOverview = isCourseOverview(window.location.hash);
 let suspended = false;
 let pipStatus: PipStatus = { state: "CLOSED", opening: false };
 
 function panelStatus(): MonitoringPanelStatus {
+  const monitoring = !suspended && previous.state !== "UNSUPPORTED";
   return {
-    monitoring: !suspended && previous.state !== "UNSUPPORTED",
+    monitoring,
+    // The course overview widget explains that no session is active while
+    // iClicker waits for the Join prompt. Hide it once that prompt is visible.
+    watching:
+      !monitoring && courseOverview && !joinBoxWasVisible,
     pip: pipStatus,
   };
+}
+
+function controlShouldShow(): boolean {
+  const status = panelStatus();
+  return status.monitoring || Boolean(status.watching);
 }
 
 const controller = createPipController(documentPip(window), (next) => {
@@ -63,6 +80,12 @@ const sessionAlerts = createSessionStartAlerts({
 // live iClicker page and is independent of route state and the PiP window.
 let joinBoxWasVisible = false;
 let sessionObserver: MutationObserver | undefined;
+// Popup preference; off unless the user opted in to auto join.
+let autoJoin = false;
+watchAutoJoinPreference((enabled) => {
+  autoJoin = enabled;
+  log("auto join preference", { enabled });
+});
 
 function evaluateSessionBox() {
   if (suspended || !sessionObserver) return;
@@ -70,7 +93,18 @@ function evaluateSessionBox() {
   if (visible === joinBoxWasVisible) return;
   joinBoxWasVisible = visible;
   log("session join box visibility changed", { visible });
-  if (visible) sessionAlerts.accepted(Date.now());
+  if (visible) {
+    sessionAlerts.accepted(Date.now());
+    // Opt-in auto join clicks Join once per accepted hidden-to-visible
+    // transition. Repeated mutations while the prompt stays visible return
+    // above, so the button cannot be clicked twice for one class start.
+    if (autoJoin) {
+      const clicked = clickJoinButton(document);
+      log("auto join attempt", { clicked });
+    }
+  }
+  syncControl();
+  control.render(panelStatus());
 }
 
 function stopSessionWatch() {
@@ -101,12 +135,13 @@ control.render(panelStatus());
 log("baseline state", { state: previous.state });
 
 function syncControl() {
-  if (suspended || previous.state === "UNSUPPORTED") control.hide();
+  if (!controlShouldShow()) control.hide();
   else if (document.body) control.show();
 }
 function onDocumentReady() {
-  syncControl();
   startSessionWatch();
+  syncControl();
+  control.render(panelStatus());
 }
 // document_start can precede body creation; DOMContentLoaded is not polling.
 if (document.readyState === "loading")
@@ -133,6 +168,7 @@ function evaluateHash(hash: string, source: "hashchange" | "webNavigation") {
     controller.close();
   }
   previous = next;
+  courseOverview = isCourseOverview(hash);
   syncControl();
   if (accepted) alerts.accepted(Date.now());
   else if (next.state === "WAITING" || next.state === "QUESTION_CLOSED")
@@ -156,9 +192,10 @@ window.addEventListener("pageshow", () => {
   if (!suspended) return;
   suspended = false;
   previous = parseRoute(window.location.hash);
+  courseOverview = isCourseOverview(window.location.hash);
+  startSessionWatch();
   syncControl();
   control.render(panelStatus());
-  startSessionWatch();
 });
 
 chrome.runtime.onMessage.addListener(

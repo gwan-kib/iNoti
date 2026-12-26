@@ -88,6 +88,7 @@ function initDevTester() {
   // The tester pretends to be on a supported class so the panel and the
   // independent monitoring/window distinction can be exercised.
   let monitoring = true;
+  let watching = false;
   const appendLog = (
     event: string,
     details?: Record<string, string | number | boolean>,
@@ -102,6 +103,7 @@ function initDevTester() {
   };
   const panelState = (): MonitoringPanelStatus => ({
     monitoring,
+    watching,
     pip: pipStatus,
   });
   const renderStatus = () => {
@@ -121,6 +123,7 @@ function initDevTester() {
   panelControl.render(panelState());
   const showPanelState = (next: MonitoringPanelStatus, state: string) => {
     monitoring = next.monitoring;
+    watching = Boolean(next.watching);
     pipStatus = next.pip;
     panelControl.render(panelState());
     renderStatus();
@@ -310,6 +313,18 @@ function initDevTester() {
       showPanelState(
         { monitoring: false, pip: { state: "CLOSED", opening: false } },
         "not monitoring",
+      ),
+  );
+  required<HTMLButtonElement>("panel-watching").addEventListener(
+    "click",
+    () =>
+      showPanelState(
+        {
+          monitoring: false,
+          watching: true,
+          pip: { state: "CLOSED", opening: false },
+        },
+        "watching for class start",
       ),
   );
   required<HTMLButtonElement>("panel-monitoring").addEventListener(

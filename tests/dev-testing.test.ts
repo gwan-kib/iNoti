@@ -73,6 +73,7 @@ it("previews monitoring/window panel states and exercises the production questio
     "clear-log",
     "panel-preview",
     "panel-unmonitored",
+    "panel-watching",
     "panel-monitoring",
     "panel-opening",
     "panel-unsupported",
@@ -119,6 +120,12 @@ it("previews monitoring/window panel states and exercises the production questio
   click("panel-unmonitored");
   expect(panelExplanation().attributes.get("data-state")).toBe("unmonitored");
   expect(panelExplanation().textContent).toContain("Open a supported iClicker class");
+  click("panel-watching");
+  expect(panelExplanation().attributes.get("data-state")).toBe("watching");
+  expect(panelExplanation().textContent).toBe(
+    "No active session. iNoti is watching and will alert you.",
+  );
+  expect(panelButton().hidden).toBe(true);
   click("panel-monitoring");
   expect(panelExplanation().attributes.get("data-state")).toBe("monitoring");
   click("panel-opening");
@@ -134,6 +141,7 @@ it("previews monitoring/window panel states and exercises the production questio
   expect(panelExplanation().attributes.get("data-state")).toBe("failed");
   click("panel-monitoring");
   expect(panelLabel()).toBe("Open notification window");
+  expect(panelButton().hidden).toBe(false);
 
   const pulse = elements["pulse-alerts"]!;
   expect(pulse.checked).toBe(true);
