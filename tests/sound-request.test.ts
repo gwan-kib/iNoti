@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import {
   requestNewQuestionSound,
+  requestSessionStartSound,
   requestSoundPreview,
 } from "../src/shared/sound-request";
 
@@ -9,6 +10,14 @@ it("sends a generic new-question sound request with no user data", () => {
   requestNewQuestionSound(send, () => {});
   expect(send).toHaveBeenCalledExactlyOnceWith({
     type: "NEW_QUESTION_DETECTED",
+  });
+});
+
+it("sends a generic class-start sound request with no user data", () => {
+  const send = vi.fn();
+  requestSessionStartSound(send, () => {});
+  expect(send).toHaveBeenCalledExactlyOnceWith({
+    type: "SESSION_STARTED_DETECTED",
   });
 });
 

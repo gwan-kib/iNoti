@@ -18,6 +18,7 @@ if (import.meta.hot) {
 
 export interface PipView {
   idle(): void;
+  session(detectedAt: number): void;
   question(detectedAt: number): void;
   ended(endedAt: number): void;
 }
@@ -143,6 +144,24 @@ export function createPipView(
       timeText.textContent = "";
       elapsedText.textContent = "";
       main.setAttribute("aria-label", "iNoti monitoring: waiting for a new question");
+    },
+    session(detectedAt) {
+      // Class-start prompt: no question actions, and no elapsed timer because
+      // the actionable step is joining in iClicker itself.
+      goToQuestion.hidden = true;
+      answered.hidden = true;
+      stopTimer();
+      titleText.textContent = "Class started!";
+      document.body.setAttribute("data-question-active", "true");
+      title.hidden = time.hidden = false;
+      elapsed.hidden = true;
+      elapsedText.textContent = "";
+      badge.textContent = "Class Started";
+      detail.hidden = false;
+      detail.textContent = "Your instructor started class. Join in iClicker.";
+      main.removeAttribute("aria-label");
+      timeText.textContent = new Date(detectedAt).toLocaleTimeString();
+      time.setAttribute("aria-label", `Detected at ${timeText.textContent}`);
     },
     question(detectedAt) {
       goToQuestion.hidden = false;

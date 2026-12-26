@@ -49,6 +49,23 @@ export function isNewQuestionDetectedMessage(
   );
 }
 
+// Content script -> service worker. Carries only the fact that the class-start
+// join prompt became visible; the worker decides whether and which sound plays.
+export interface SessionStartedDetectedMessage {
+  type: "SESSION_STARTED_DETECTED";
+}
+
+export function isSessionStartedDetectedMessage(
+  value: unknown,
+): value is SessionStartedDetectedMessage {
+  if (typeof value !== "object" || value === null) return false;
+  const message = value as Record<string, unknown>;
+  return (
+    Object.keys(message).length === 1 &&
+    message["type"] === "SESSION_STARTED_DETECTED"
+  );
+}
+
 // Popup -> service worker. An explicit user preview of the selected sound; it
 // bypasses the enabled preference but still goes through the same offscreen path.
 export interface PreviewSoundMessage {

@@ -79,6 +79,8 @@ Current release. The manifest version is 0.1.0.
 
 ### Added
 
+- Class-start detection: iNoti now watches the iClicker course page for the owner-supplied "Your instructor started class." Join prompt (`.course-join-container.expanded` with `#join-inner-container` and `#btnJoin`). When the prompt changes from hidden to visible, iNoti plays the selected sound and, if the notification window is open, shows a **Class started!** alert with the local detection time. The prompt already visible at page ready is a silent baseline. No new permission or page text access is added.
+
 - Released iNoti under the [MIT License](LICENSE).
 
 - `npm run dev` now hot-updates the monitoring-panel CSS in place and serves a live **Popup preview** frame from `src/popup/`, so popup CSS/HTML/script edits update without a rebuild. Development-server only; production output is unchanged.

@@ -1,8 +1,8 @@
 # iNoti Privacy Policy
 
-**Effective date:** September 25, 2026
+**Effective date:** December 26, 2026
 
-iNoti is a Chrome extension that alerts users when a new answerable iClicker question becomes active. This Privacy Policy explains what information iNoti accesses, how that information is used, what is stored, and what is shared.
+iNoti is a Chrome extension that alerts users when a new answerable iClicker question becomes active or when their instructor starts class. This Privacy Policy explains what information iNoti accesses, how that information is used, what is stored, and what is shared.
 
 ## Summary
 
@@ -10,6 +10,7 @@ iNoti is designed to minimize data access.
 
 - iNoti only runs on `https://student.iclicker.com/*`.
 - iNoti processes supported iClicker URL/hash routes locally to determine whether a class is waiting, a question is active, or a question has ended.
+- iNoti checks only whether iClicker's class-start Join prompt element is currently visible, so it can alert when the instructor starts class. It does not read that prompt's text or other page content.
 - iNoti does not read or store question text, answer choices, submitted answers, grades, student identity, or unrelated browsing activity.
 - iNoti does not submit answers or otherwise act on a user's behalf in iClicker.
 - iNoti does not use analytics, advertising, tracking, or developer-operated data collection servers.
@@ -24,6 +25,10 @@ To detect new questions, iNoti processes navigation changes on `student.iclicker
 This information is used only to determine the current iClicker state and whether a new question should trigger an alert.
 
 iNoti does not store a browsing history, query Chrome's history database, or monitor navigation on unrelated websites.
+
+### Class-start prompt visibility
+
+To alert when the instructor starts class, iNoti watches the iClicker student page for the appearance of the class-start Join prompt element (its container, inner container, and Join button). It checks only that element's presence and visibility attributes and styles; it does not read or store the prompt text, student answers, or other page content. This check runs locally, sends only a generic "class started" event to the extension's own sound player, and is not logged with page content or identifiers.
 
 ### Extension preferences
 
@@ -63,9 +68,10 @@ The limited information processed by iNoti is used only to provide the extension
 
 1. determine whether the user is on a supported iClicker class route;
 2. detect a transition into a new answerable question;
-3. play the user's selected notification sound;
-4. update the optional visual notification window; and
-5. remember the user's local extension preferences.
+3. detect when iClicker's class-start Join prompt becomes visible;
+4. play the user's selected notification sound;
+5. update the optional visual notification window; and
+6. remember the user's local extension preferences.
 
 Information accessed for these purposes is not used for advertising, profiling, creditworthiness, lending, or any unrelated purpose.
 
@@ -79,7 +85,7 @@ iNoti's content script is limited to:
 
 `https://student.iclicker.com/*`
 
-This access allows iNoti to monitor supported iClicker class and question routes and display its monitoring interface. iNoti does not request access to all websites.
+This access allows iNoti to monitor supported iClicker class and question routes, check whether the class-start Join prompt is visible, and display its monitoring interface. iNoti does not request access to all websites.
 
 ### `webNavigation`
 

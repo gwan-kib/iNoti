@@ -4,6 +4,7 @@ import {
   isNewQuestionDetectedMessage,
   isPreviewSoundMessage,
   isOpenSettingsMessage,
+  isSessionStartedDetectedMessage,
   type NavigationChangedMessage,
   type PlaySoundMessage,
 } from "../shared/messages";
@@ -122,7 +123,7 @@ async function ensureOffscreenDocument(): Promise<void> {
       url: OFFSCREEN_PATH,
       reasons: ["AUDIO_PLAYBACK"],
       justification:
-        "Play the configured notification sound when a genuinely new iClicker question is detected. No page content, routes, or identifiers are involved.",
+        "Play the configured notification sound when a new iClicker question or instructor class start is detected. No page content, routes, or identifiers are involved.",
     })
     .finally(() => {
       creatingOffscreen = undefined;
@@ -164,7 +165,7 @@ async function playRegisteredSound(soundId: SoundId): Promise<void> {
   }
 }
 
-async function playSoundForNewQuestion(): Promise<void> {
+async function playSoundForAlert(): Promise<void> {
   const preferences = await readSoundPreferences();
   if (!preferences) return;
   if (!preferences.enabled) {
@@ -236,12 +237,23 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
     void playSelectedSoundPreview();
     return false;
   }
-  if (!isNewQuestionDetectedMessage(message)) return false;
-  if (!isTrustedSoundSender(sender)) {
-    log("rejected sound request");
+  if (isNewQuestionDetectedMessage(message)) {
+    if (!isTrustedSoundSender(sender)) {
+      log("rejected sound request");
+      return false;
+    }
+    log("new question accepted by content");
+    void playSoundForAlert();
     return false;
   }
-  log("new question accepted by content");
-  void playSoundForNewQuestion();
+  if (isSessionStartedDetectedMessage(message)) {
+    if (!isTrustedSoundSender(sender)) {
+      log("rejected sound request");
+      return false;
+    }
+    log("session start accepted by content");
+    void playSoundForAlert();
+    return false;
+  }
   return false;
 });

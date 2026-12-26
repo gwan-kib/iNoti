@@ -131,12 +131,19 @@ it("ignores malformed sound/new-question requests and untrusted senders", () => 
     null,
     { type: "PLAY_SOUND", target: "offscreen", soundId: "default" },
     { type: "NEW_QUESTION_DETECTED", extra: "private" },
+    { type: "SESSION_STARTED_DETECTED", extra: "private" },
   ]) {
     expect(messageListener()(message, contentSender)).toBe(false);
   }
   expect(
     messageListener()(
       { type: "NEW_QUESTION_DETECTED" },
+      { id: "other-extension" },
+    ),
+  ).toBe(false);
+  expect(
+    messageListener()(
+      { type: "SESSION_STARTED_DETECTED" },
       { id: "other-extension" },
     ),
   ).toBe(false);
@@ -149,6 +156,25 @@ it("ignores malformed sound/new-question requests and untrusted senders", () => 
 it("plays the registered default sound for an accepted new question", async () => {
   expect(
     messageListener()({ type: "NEW_QUESTION_DETECTED" }, contentSender),
+  ).toBe(false);
+  await vi.waitFor(() =>
+    expect(runtimeSendMessage).toHaveBeenCalledWith({
+      type: "PLAY_SOUND",
+      target: "offscreen",
+      soundId: "default",
+    }),
+  );
+  expect(storageGet).toHaveBeenCalledWith(["soundEnabled", "selectedSoundId"]);
+  expect(createDocument).toHaveBeenCalledWith({
+    url: "offscreen/offscreen.html",
+    reasons: ["AUDIO_PLAYBACK"],
+    justification: expect.stringContaining("new iClicker question"),
+  });
+});
+
+it("plays the registered sound for a detected class start", async () => {
+  expect(
+    messageListener()({ type: "SESSION_STARTED_DETECTED" }, contentSender),
   ).toBe(false);
   await vi.waitFor(() =>
     expect(runtimeSendMessage).toHaveBeenCalledWith({

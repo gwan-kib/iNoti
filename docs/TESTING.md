@@ -18,6 +18,7 @@ CI runs equivalent checks; hosted CI results remain separate from local verifica
 ## Automated coverage
 
 - Unchanged pure route parser/transition matrix, initial active/refresh baseline, unsupported and cross-class safeguards.
+- Class-start join-prompt visibility (owner markup, collapsed class, `aria-hidden`, `hidden`, missing inner/button, computed `display`/`visibility`/`opacity`), baseline at page ready and BFCache restore, hidden-to-visible alerting once, repeated-mutation suppression, reset when hidden, sound with the window closed, PiP `Class started!` alert and timeout, question replacement, and worker/request handling of `SESSION_STARTED_DETECTED`.
 - History/fragment forwarding, top-frame/exact-origin filtering, document targeting, unsupported sanitization, private error handling.
 - Supported-route control visibility, synchronous user-action PiP request, duplicate-click guard, idle startup, same-window alert/idle transitions, local time rendering, and the panel Open notification window button (hidden while the window is open).
 - Consecutive hashchange/webNavigation deduplication in both orders, malformed contracts, wrong-direction messages and untrusted navigation senders.
@@ -91,6 +92,12 @@ Automated preference tests cover defaults, malformed values, local live updates,
 
 Open the toolbar popup and confirm **Sound** lists Default, Bubble, Locked, Motion detected, Chime, and Aura, with Default selected on a fresh profile. Pick each option and click **Preview sound** to confirm the selected chime previews; confirm the preview also plays while **Play sound** is off (it is an explicit user action), then close and reopen the popup and confirm the selection persists. In the extension-owned tester, set the same dropdown and click **Test sound** after each change; the selected chime should play once through the offscreen document while sound is on. Tamper with `chrome.storage.local` (`selectedSoundId`) to an unknown value in DevTools and confirm the next load falls back to Default rather than requesting a missing file. Turn **Sound notification** off and confirm **Test sound** logs `sound disabled` in the worker with no offscreen document created, then re-enable and confirm the next question or **Test sound** plays again. Actual audible output still requires a machine with working audio and is not established by the automated tests. The six replacement WAVs were checked as valid 44.1 kHz, 16-bit stereo PCM; source and copied SHA-256 hashes matched, and the build contains only the six registered sounds.
 
+## Class-start join-prompt checks
+
+Build, reload the extension, and open a live `https://student.iclicker.com` course overview page where the class is not yet started. Confirm no class-start alert appears while the Join prompt is absent or hidden. When the instructor starts class and the `Your instructor started class.` Join prompt becomes visible, confirm exactly one sound plays (if **Play sound** is on) and, if the notification window is open, it shows **Class started!** with the local detection time and no Go to Question/Answered buttons; the window returns to waiting after about two minutes. Confirm repeated mutations while the prompt stays visible do not replay the alert. Hide the prompt (for example set `aria-hidden="true"` in DevTools) and show it again: a new class start should alert once. Confirm a prompt already visible when the page becomes ready does not alert. Check that the worker log shows `session start accepted by content` and the offscreen document plays the selected sound, and that logs contain only booleans and normalized states (no prompt text or IDs). Closing the notification window and repeating a class start must still play exactly one sound and never open the window.
+
+Automated coverage verifies the detector, observer lifecycle, dedupe, sound request, and PiP view/controller behavior. Live iClicker routing, prompt timing, actual sound output, and browser rendering were not run because this environment has no connected browser or authenticated class session. iClicker markup changes could also require updating `src/content/session-detector.ts`.
+
 ## Real unpacked Chrome manual matrix
 
 Build, reload the extension in chrome://extensions, refresh the student tab, and record build revision, date, desktop Chrome version, OS, display scaling, and actual results. Use an authorized authenticated class/instructor session; synthetic route changes are not evidence of live poll compatibility. Never submit answers or retain identifiers for this test.
@@ -107,6 +114,9 @@ All rows below are **pending real-browser verification**.
 | Poll ends/submitted/results route or waiting                               | No sound; an open window shows Question Ended with its local end-detection time, then returns to waiting about two minutes later |
 | Next closed/waiting to active transition                                   | Fresh sound and, if open, a fresh alert in the same window                                                                       |
 | Initial load/refresh on an active poll                                     | No sound and no fake new question; the panel offers Open notification window                                                     |
+| Instructor starts class while on course overview (window closed)           | Exactly one sound for the visible Join prompt; no window opens; question monitoring panel stays as before                         |
+| Join prompt becomes visible with the window open                           | One **Class started!** alert with local detection time and no question actions; returns to waiting after about two minutes        |
+| Join prompt stays visible or the page is refreshed after baseline          | No repeated class-start sound or alert                                                                                          |
 | Open the window during an already-active question                          | No sound replay and no retroactive alert; the window starts idle                                                                 |
 | Close the window (panel or title bar)                                      | Only the window closes; monitoring continues; next new question still sounds                                                     |
 | Reopen the window                                                          | No sound merely because it opened                                                                                                |
@@ -147,7 +157,7 @@ No real Chrome/iClicker PiP matrix rows were run in that implementation session.
 
 ## Deferred work
 
-Volume control, other persistent settings, quiz support, cross-tab identity/deduplication, history, stacking, progress, auto-dismiss, positioning, session storage, telemetry, polling, DOM observation, and network interception remain absent. Recovery, background/minimized audio verification, and full release evidence remain future work.
+Volume control, other persistent settings, quiz support, cross-tab identity/deduplication, history, stacking, progress, auto-dismiss, positioning, session storage, telemetry, polling, DOM observation beyond the single owner-authorized join prompt, and network interception remain absent. Recovery, background/minimized audio verification, and full release evidence remain future work.
 
 ## Compact PiP redesign
 
@@ -164,6 +174,10 @@ Google Symbols check: confirm every icon in the app uses the rounded variant `<s
 Monitoring panel layout: verify a 15rem wide by 10rem tall panel vertically centered 5rem from the right edge on a supported iClicker route. Confirm the brand row is pinned to the top, the button is anchored to the bottom, and the explanation centers vertically in the remaining space across all copy lengths. Check the Open notification window, opening, retry, unsupported, and unmonitored labels and their matching explanation text, keyboard focus, and increased root font sizes. Confirm the button is removed entirely while the window is open, so the window's title bar is the only close control. Automated tests cover each explanation and its `data-state`; confirm the copy carries no raw errors or page data. At widths at or below 21.5rem, confirm the 0.75rem right inset keeps it visible. Only the panel should intercept clicks. This placement still needs browser verification; no connected browser or authenticated session is available.
 
 Verify the monitoring copy states that iNoti is monitoring independently and that the button only opens/closes the visual window. Route detection and the requirement to open the window for visual notifications are unchanged; sound does not require the window.
+
+## Class-start alert verification status
+
+`npm run check` passed lint, type-check, 186 tests across sixteen files, and all five production builds. Automated tests cover the join-prompt detector, baseline and BFCache lifecycle, single alert per visibility change, sound message, and PiP `Class started!` state with timeout. Live iClicker class-start prompt timing, actual audio, and visual layout were not verified because no connected browser or authenticated class session is available.
 
 ## Popup appearance
 

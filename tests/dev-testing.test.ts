@@ -67,6 +67,7 @@ it("previews monitoring/window panel states and exercises the production questio
     "open-pip",
     "idle",
     "question",
+    "session",
     "ended",
     "stop",
     "clear-log",
@@ -162,6 +163,17 @@ it("previews monitoring/window panel states and exercises the production questio
     expect(pipDocument.body.attributes.get("data-question-active")).toBe("true");
   }
   expect(sendMessage).toHaveBeenCalledWith({ type: "NEW_QUESTION_DETECTED" });
+
+  sendMessage.mockClear();
+  click("idle");
+  click("session");
+  expect(sendMessage).toHaveBeenCalledExactlyOnceWith({
+    type: "SESSION_STARTED_DETECTED",
+  });
+  expect(pipDocument.body.children[0]!.children[1]!.children[0]!.textContent).toBe(
+    "Class started!",
+  );
+  click("idle");
 
   click("stop");
   expect(panelLabel()).toBe("Open notification window");
