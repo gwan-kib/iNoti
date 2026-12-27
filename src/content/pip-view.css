@@ -80,27 +80,6 @@ body[data-question-active="true"] .status-badge {
   border-radius: 50%;
   background: currentColor;
 }
-.random-answer-chip {
-  padding: 0.3125rem 0.5rem;
-  border: 0;
-  border-radius: 2rem;
-  background: var(--inoti-brand);
-  color: var(--inoti-on-brand);
-  font: inherit;
-  cursor: pointer;
-  white-space: nowrap;
-}
-.random-answer-chip-text {
-  font-size: 0.6875rem;
-  font-weight: 700;
-}
-.random-answer-chip:hover {
-  filter: brightness(0.95);
-}
-.random-answer-chip:focus-visible {
-  outline: 0.125rem solid var(--inoti-focus);
-  outline-offset: 0.125rem;
-}
 .question-title {
   grid-column: 1 / -1;
   position: relative;

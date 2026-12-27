@@ -14,11 +14,8 @@ function parts(document: DocumentFake) {
   const main = document.body.children[0]!;
   const center = main.children[1]!;
   const actions = center.children[5]!;
-  const brand = main.children[0]!;
   return {
-    brand,
-    badge: brand.children[1]!,
-    randomAnswerChip: brand.children[2]!,
+    brand: main.children[0]!,
     title: center.children[0]!,
     time: center.children[1]!,
     elapsed: center.children[2]!,
@@ -400,71 +397,6 @@ it("forwards the answered control through the configured view", () => {
   expect(answered).toHaveBeenCalledOnce();
   view.idle();
 });
-
-it("shows random answer on in the PiP with a stop control across screens", () => {
-  const document = new DocumentFake();
-  const stop = vi.fn();
-  const view = createPipView(
-    document as unknown as Document,
-    () => {},
-    () => {},
-    stop,
-  );
-  const p = parts(document);
-  view.setRandomAnswer(true);
-  expect(p.randomAnswerChip.hidden).toBe(false);
-  expect(p.randomAnswerChip.textContent).toBe("Random answer on · Stop");
-  expect(p.badge.hidden).toBe(true);
-  expect(p.randomAnswerChip.attributes.get("aria-label")).toContain(
-    "Stop random answer",
-  );
-  for (const render of [
-    () => view.idle(),
-    () => view.question(Date.now()),
-    () => view.answered(),
-    () => view.ended(Date.now()),
-  ]) {
-    render();
-    expect(p.randomAnswerChip.hidden).toBe(false);
-    expect(p.badge.hidden).toBe(true);
-  }
-  p.randomAnswerChip.dispatchEvent(new Event("click"));
-  expect(stop).toHaveBeenCalledOnce();
-  view.setRandomAnswer(false);
-  expect(p.randomAnswerChip.hidden).toBe(true);
-  expect(p.badge.hidden).toBe(false);
-  expect(p.randomAnswerChip.textContent).toBe("");
-  p.randomAnswerChip.dispatchEvent(new Event("click"));
-  expect(stop).toHaveBeenCalledOnce();
-});
-
-it("mirrors the random-answer preference into the PiP and saves a stop", async () => {
-  const listeners: ((changes: Record<string, unknown>, area: string) => void)[] = [];
-  const set = vi.fn().mockResolvedValue(undefined);
-  const get = vi.fn().mockResolvedValue({ randomAnswer: true });
-  vi.stubGlobal("chrome", {
-    storage: {
-      local: { get, set },
-      onChanged: {
-        addListener: (listener: (changes: Record<string, unknown>, area: string) => void) =>
-          listeners.push(listener),
-        removeListener: vi.fn(),
-      },
-    },
-  });
-  const document = new DocumentFake();
-  createConfiguredPipView(document as unknown as Document);
-  await vi.waitFor(() =>
-    expect(parts(document).randomAnswerChip.hidden).toBe(false),
-  );
-  expect(parts(document).badge.hidden).toBe(true);
-  parts(document).randomAnswerChip.dispatchEvent(new Event("click"));
-  expect(set).toHaveBeenCalledWith({ randomAnswer: false });
-  for (const listener of listeners)
-    listener({ randomAnswer: { newValue: false } }, "local");
-  expect(parts(document).randomAnswerChip.hidden).toBe(true);
-  expect(parts(document).badge.hidden).toBe(false);
-});;
 
 it("shows the question still ongoing after an answer and keeps the next question eligible", async () => {
   const pip = Object.assign(new EventTarget(), {

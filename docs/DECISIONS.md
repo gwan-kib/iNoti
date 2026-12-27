@@ -270,20 +270,6 @@ Consequences: the feature depends on iClicker's current answer-button markup, so
 
 Evidence: synthetic detector, preference, popup binding, and monitor lifecycle tests. Live iClicker button timing, whether iClicker records the selected answer, and browser behavior remain manual browser checks.
 
-## D023: Visible random-answer status with stop controls in PiP and panel
-
-Status: accepted and implemented at the owner's explicit request.
-
-Context: **Random answer** can submit answers, so it must be obvious while it is on. The setting lives only in the popup, which users may not open during class.
-
-Choice: while `randomAnswer` is on, the notification window and the on-page panel show that state and offer a stop control. The PiP brand row is compact (18rem × 8rem), so a single pill replaces the status badge while the setting is on: **Random answer on · Stop**. The title still names the current screen. The on-page panel appends a **Random answer is on** row with a **Stop** button above its window toggle through CSS flex order, keeping existing DOM indices stable. Both controls call `saveRandomAnswer(false)`, which writes the same local preference as the popup. The existing `watchRandomAnswerPreference` storage listener drives the PiP chip and panel row, cancels any pending choice in `monitor.ts`, and keeps the popup checkbox accurate the next time it opens. The panel handles a failed write inline with normalized copy ("Could not stop random answer. Try again."); the PiP leaves the chip visible if the write fails so the user can retry. The dev tester mirrors the same preference and stop callback for manual checks.
-
-Alternatives: an extra full-width row in the PiP (rejected — the 18rem × 8rem layout has no spare height on active alerts); a popup-only stop control (rejected — too slow during class); a session-only stop that does not change the saved setting (rejected — the setting could click again after reload without warning).
-
-Consequences: the PiP status badge is hidden while random answer is on; the title still identifies idle, question, answered, ended, and class-start screens. The panel's existing explanation copy and button indices stay unchanged. No new permission, message, or stored value is added.
-
-Evidence: synthetic view, configured-view, panel, monitor, preference, and dev-tester tests. Visual fit of the PiP chip and the updated panel in a real browser remain manual checks.
-
 ## Decisions still required
 
 - Per-question identity, cross-tab duplicate handling, and any future fingerprint policy.

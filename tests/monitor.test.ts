@@ -106,7 +106,6 @@ async function start(
   const storageGet = vi
     .fn()
     .mockResolvedValue({ autoJoinClass: autoJoin, randomAnswer });
-  const storageSet = vi.fn().mockResolvedValue(undefined);
   const setAutoJoin = (value: boolean) => {
     for (const listener of storageListeners)
       listener({ autoJoinClass: { newValue: value } }, "local");
@@ -121,7 +120,7 @@ async function start(
   vi.stubGlobal("chrome", {
     runtime: { id: "test-extension", onMessage: { addListener }, sendMessage },
     storage: {
-      local: { get: storageGet, set: storageSet },
+      local: { get: storageGet },
       onChanged: {
         addListener: (listener: (changes: Record<string, unknown>, area: string) => void) =>
           storageListeners.push(listener),
@@ -176,7 +175,6 @@ async function start(
     document,
     setAutoJoin,
     setRandomAnswer,
-    storageSet,
   };
 }
 
@@ -689,38 +687,6 @@ it("stops waiting for results when the next question arrives", async () => {
   const center = app.pipDocument.body.children[0]!.children[1]!;
   expect(center.children[0]!.textContent).toBe("New iClicker question!");
   expect(center.children[4]!.hidden).toBe(true);
-});
-
-it("shows random answer on in the panel and stops it from the panel", async () => {
-  const app = await start(base);
-  await Promise.resolve();
-  const row = app.document.elements.find(
-    (element) => element.className === "monitoring-random",
-  )!;
-  const text = app.document.elements.find(
-    (element) => element.className === "monitoring-random-text",
-  )!;
-  const stop = app.document.elements.find(
-    (element) => element.className === "monitoring-random-stop",
-  )!;
-  expect(row.hidden).toBe(true);
-  app.setRandomAnswer(true);
-  expect(row.hidden).toBe(false);
-  expect(text.textContent).toBe("Random answer is on");
-  stop.dispatchEvent(new Event("click"));
-  await vi.waitFor(() =>
-    expect(app.storageSet).toHaveBeenCalledWith({ randomAnswer: false }),
-  );
-  // The saved change cancels any pending choice and hides the warning row.
-  app.setRandomAnswer(false);
-  expect(row.hidden).toBe(true);
-  app.navigate(`${base}/poll`);
-  const buttons = addAnswerChoices(app.document);
-  const spies = [...buttons.values()].map((button) =>
-    vi.spyOn(button, "click"),
-  );
-  app.mutation();
-  for (const spy of spies) expect(spy).not.toHaveBeenCalled();
 });
 
 it("does not click an answer choice when random answer is off", async () => {

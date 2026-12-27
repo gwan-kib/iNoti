@@ -98,45 +98,6 @@ it("sends only the settings action and checks the acknowledgement", async () => 
   expect(await requestSettingsPopup()).toBe(false);
 });
 
-it("shows the random-answer warning in the panel and reports stop failures", async () => {
-  const document = new DocumentFake();
-  const stop = vi.fn().mockRejectedValue(new Error("private"));
-  const control = createMonitoringControl(
-    document as unknown as Document,
-    vi.fn(),
-    vi.fn().mockResolvedValue(true),
-    stop,
-  );
-  const row = document.elements.find(
-    (element) => element.className === "monitoring-random",
-  )!;
-  const text = document.elements.find(
-    (element) => element.className === "monitoring-random-text",
-  )!;
-  const stopButton = document.elements.find(
-    (element) => element.className === "monitoring-random-stop",
-  )!;
-  expect(row.hidden).toBe(true);
-  control.render({
-    monitoring: true,
-    pip: { state: "CLOSED", opening: false },
-    randomAnswer: true,
-  });
-  expect(row.hidden).toBe(false);
-  expect(text.textContent).toBe("Random answer is on");
-  stopButton.dispatchEvent(new Event("click"));
-  await vi.waitFor(() => expect(stopButton.disabled).toBe(false));
-  expect(stop).toHaveBeenCalledOnce();
-  expect(text.textContent).toContain("Could not stop");
-  expect(text.textContent).not.toContain("private");
-  control.render({
-    monitoring: true,
-    pip: { state: "CLOSED", opening: false },
-    randomAnswer: false,
-  });
-  expect(row.hidden).toBe(true);
-});
-
 it("dismisses a settings error and allows a later failure to appear again", async () => {
   const document = new DocumentFake();
   const open = vi.fn().mockResolvedValue(false);

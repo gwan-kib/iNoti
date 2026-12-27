@@ -29,8 +29,6 @@ export interface MonitoringPanelStatus {
   watching?: boolean;
   // Notification-window presentation state only.
   pip: PipStatus;
-  // True while the opt-in Random answer setting is on for this page.
-  randomAnswer?: boolean;
 }
 
 // Copy stays a normalized state/failure category: never surface arbitrary errors,
@@ -69,7 +67,6 @@ export function createMonitoringControl(
   document: Document,
   toggle: () => void,
   openSettings = requestSettingsPopup,
-  stopRandomAnswer: () => void | Promise<void> = () => {},
 ) {
   const host = document.createElement("div");
   host.id = "inoti-monitoring-control";
@@ -157,43 +154,12 @@ export function createMonitoringControl(
     "Open a supported iClicker class to monitor for new questions.";
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "monitoring-toggle";
   const label = document.createElement("span");
   label.className = "monitoring-label";
   button.append(label);
   button.addEventListener("click", toggle);
-  // Random answer is opt-in and can submit answers, so the panel shows that it
-  // is on and offers a direct stop. Appended last for stable DOM indices and
-  // placed above the toggle by CSS order.
-  const randomRow = document.createElement("div");
-  randomRow.className = "monitoring-random";
-  randomRow.hidden = true;
-  const randomText = document.createElement("span");
-  randomText.className = "monitoring-random-text";
-  randomText.textContent = "Random answer is on";
-  const randomStop = document.createElement("button");
-  randomStop.type = "button";
-  randomStop.className = "monitoring-random-stop";
-  randomStop.setAttribute("aria-label", "Stop random answer");
-  randomStop.textContent = "Stop";
-  randomRow.append(randomText, randomStop);
-  let stoppingRandom = false;
-  randomStop.addEventListener("click", async () => {
-    if (stoppingRandom || !stopRandomAnswer) return;
-    stoppingRandom = true;
-    randomStop.disabled = true;
-    try {
-      await stopRandomAnswer();
-    } catch {
-      randomText.textContent = "Could not stop random answer. Try again.";
-    } finally {
-      stoppingRandom = false;
-      randomStop.disabled = false;
-    }
-  });
   panel.append(brand, explanation, button);
   panel.append(settingsNotice);
-  panel.append(randomRow);
   root.append(style, panel);
 
   // Drag the fixed host by its brand row. The first move switches from the
@@ -302,8 +268,6 @@ export function createMonitoringControl(
       );
       explanation.textContent = explanationFor(status);
       explanation.setAttribute("data-state", stateKey(status));
-      if (!status.randomAnswer) randomText.textContent = "Random answer is on";
-      randomRow.hidden = !status.randomAnswer;
     },
   };
 }
