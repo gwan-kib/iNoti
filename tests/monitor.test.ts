@@ -135,6 +135,14 @@ async function start(
   };
 }
 
+// Sound requests other than the alert stop, so repeat-stop messages do not skew
+// counts of accepted new-question or class-start alerts.
+const soundRequests = (app: { sendMessage: ReturnType<typeof vi.fn> }) =>
+  app.sendMessage.mock.calls.filter(
+    ([message]) =>
+      (message as { type?: string } | null)?.type !== "STOP_ALERT_SOUND",
+  );
+
 it("shows the monitoring panel only on supported routes and reflects the window state", async () => {
   const app = await start("#/home");
   expect(app.host.isConnected).toBe(false);
@@ -226,7 +234,7 @@ it("still requests a sound after the window is closed and never stops monitoring
   expect(app.button.textContent).toBe("Open notification window");
   app.navigation(base);
   app.navigation(`${base}/poll`);
-  expect(app.sendMessage).toHaveBeenCalledTimes(2);
+  expect(soundRequests(app)).toHaveLength(2);
   // The window stayed closed: no new PiP was opened for the next question.
   expect(app.requestWindow).toHaveBeenCalledTimes(1);
   expect(app.button.textContent).toBe("Open notification window");
@@ -268,7 +276,7 @@ it.each([base, closed])("shows the question end time in the same PiP: %s", async
   expect(app.requestWindow).toHaveBeenCalledTimes(1);
   expect(app.pip.close).not.toHaveBeenCalled();
   // One accepted question per transition: the replay of the poll route is silent.
-  expect(app.sendMessage).toHaveBeenCalledTimes(2);
+  expect(soundRequests(app)).toHaveLength(2);
 });
 
 it.each(["worker-first", "hashchange-first"])("suppresses duplicate source reports: %s", async (order) => {
@@ -301,7 +309,13 @@ it("does not request a sound for waiting/end transitions", async () => {
   expect(app.sendMessage).toHaveBeenCalledTimes(1);
   app.navigation(base);
   app.navigation(closed);
-  expect(app.sendMessage).toHaveBeenCalledTimes(1);
+  expect(soundRequests(app)).toHaveLength(1);
+  // End transitions still ask the worker to stop any repeated alert sound.
+  expect(app.sendMessage.mock.calls.map(([message]) => message.type)).toEqual([
+    "NEW_QUESTION_DETECTED",
+    "STOP_ALERT_SOUND",
+    "STOP_ALERT_SOUND",
+  ]);
 });
 
 it("closes the window and keeps monitoring when leaving for another supported class", async () => {
@@ -309,7 +323,9 @@ it("closes the window and keeps monitoring when leaving for another supported cl
   await app.open();
   app.navigation("#/class/22222222-2222-4222-8222-222222222222/poll");
   expect(app.pip.close).toHaveBeenCalledTimes(1);
-  expect(app.sendMessage).not.toHaveBeenCalled();
+  expect(app.sendMessage).toHaveBeenCalledExactlyOnceWith({
+    type: "STOP_ALERT_SOUND",
+  });
   expect(app.host.isConnected).toBe(true);
   expect(app.button.textContent).toBe("Open notification window");
 });
@@ -335,7 +351,7 @@ it("keeps monitoring after opener pagehide and BFCache restore without reopening
   app.requestWindow.mockClear();
   app.navigation(`${base}/poll`);
   expect(app.requestWindow).not.toHaveBeenCalled();
-  expect(app.sendMessage).toHaveBeenCalledTimes(1);
+  expect(soundRequests(app)).toHaveLength(1);
 });
 
 it("handles unavailable Document PiP without changing iClicker or opening a fallback", async () => {
@@ -503,18 +519,34 @@ it("does not click a Join button that is already visible at page ready", async (
 it("stops watching on pagehide and baselines again after BFCache restore", async () => {
   const app = await start(base);
   app.page.dispatchEvent(new Event("pagehide"));
+  expect(app.sendMessage).toHaveBeenCalledExactlyOnceWith({
+    type: "STOP_ALERT_SOUND",
+  });
+  app.sendMessage.mockClear();
   const box = addJoinBox(app.document);
   app.mutation();
-  expect(app.sendMessage).not.toHaveBeenCalled();
+  expect(soundRequests(app)).toHaveLength(0);
   // Visible at restore time becomes the new baseline without alerting.
   app.page.dispatchEvent(new Event("pageshow"));
   app.mutation();
-  expect(app.sendMessage).not.toHaveBeenCalled();
+  expect(soundRequests(app)).toHaveLength(0);
   box.className = "course-join-container";
   app.mutation();
   box.className = "course-join-container expanded";
   app.mutation();
   expect(app.sendMessage).toHaveBeenCalledExactlyOnceWith({
     type: "SESSION_STARTED_DETECTED",
+  });
+});
+
+it("stops a repeated alert when the question is marked answered in the window", async () => {
+  const app = await start(base);
+  await app.open();
+  app.navigate(`${base}/poll`);
+  app.sendMessage.mockClear();
+  const actions = app.pipDocument.body.children[0]!.children[1]!.children[4]!;
+  actions.children[1]!.dispatchEvent(new Event("click"));
+  expect(app.sendMessage).toHaveBeenCalledExactlyOnceWith({
+    type: "STOP_ALERT_SOUND",
   });
 });

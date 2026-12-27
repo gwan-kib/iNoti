@@ -113,6 +113,25 @@
           <input id="sound-alerts" type="checkbox" />
           <span class="sound-option-text">Sound notification</span>
         </label>
+        <label class="sound-option">
+          <input id="repeat-alert" type="checkbox" />
+          <span class="sound-option-text">Repeat alert until answered</span>
+        </label>
+        <div class="sound-choice">
+          <label class="sound-choice-label" for="sound-volume"
+            ><span class="sound-choice-label-text"
+              >Volume (<span id="sound-volume-value">100%</span>)</span
+            ></label
+          >
+          <input
+            id="sound-volume"
+            type="range"
+            min="0"
+            max="100"
+            step="5"
+            value="100"
+          />
+        </div>
         <div class="sound-choice">
           <label class="sound-choice-label" for="sound-choice"
             ><span class="sound-choice-label-text"

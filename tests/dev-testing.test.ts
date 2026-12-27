@@ -62,6 +62,9 @@ it("previews monitoring/window panel states and exercises the production questio
     "pulse-alerts",
     "sound-alerts",
     "sound-choice",
+    "sound-volume",
+    "sound-volume-value",
+    "repeat-alert",
     "sound-status",
     "test-sound",
     "open-pip",
@@ -88,7 +91,12 @@ it("previews monitoring/window panel states and exercises the production questio
   const pip = Object.assign(new EventTarget(), { document: pipDocument, closed: false, close: vi.fn() });
   const requestWindow = vi.fn().mockResolvedValue(pip);
   const sendMessage = vi.fn().mockResolvedValue(undefined);
-  const storageGet = vi.fn().mockResolvedValue({ soundEnabled: true, selectedSoundId: "default" });
+  const storageGet = vi.fn().mockResolvedValue({
+    soundEnabled: true,
+    selectedSoundId: "default",
+    soundVolume: 60,
+    repeatAlert: false,
+  });
   const storageSet = vi.fn().mockResolvedValue(undefined);
   vi.stubGlobal("document", doc);
   vi.stubGlobal(
@@ -200,6 +208,19 @@ it("previews monitoring/window panel states and exercises the production questio
   // Sound section loads the saved preference and exercises the real request path.
   await vi.waitFor(() => expect(elements["sound-status"]!.textContent).toContain("Default"));
   expect(elements["sound-alerts"]!.checked).toBe(true);
+  expect(elements["sound-volume"]!.value).toBe("60");
+  expect(elements["sound-volume-value"]!.textContent).toBe("60%");
+  expect(elements["repeat-alert"]!.checked).toBe(false);
+  const repeatToggle = elements["repeat-alert"]!;
+  repeatToggle.checked = true;
+  repeatToggle.dispatchEvent(new Event("change"));
+  await vi.waitFor(() => expect(storageSet).toHaveBeenCalledWith({ repeatAlert: true }));
+  expect(elements["sound-status"]!.textContent).toContain("Repeat on");
+  const volumeSlider = elements["sound-volume"]!;
+  volumeSlider.value = "45";
+  volumeSlider.dispatchEvent(new Event("change"));
+  await vi.waitFor(() => expect(storageSet).toHaveBeenCalledWith({ soundVolume: 45 }));
+  expect(elements["sound-volume-value"]!.textContent).toBe("45%");
   const soundToggle = elements["sound-alerts"]!;
   soundToggle.checked = false;
   soundToggle.dispatchEvent(new Event("change"));

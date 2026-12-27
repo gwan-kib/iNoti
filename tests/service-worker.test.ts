@@ -8,6 +8,7 @@ const runtimeSendMessage = vi.fn();
 const getContexts = vi.fn();
 const createDocument = vi.fn();
 const storageGet = vi.fn();
+const storageOnChanged = vi.fn();
 const openPopup = vi.fn();
 const getURL = vi.fn(
   (path: string) => `chrome-extension://test-extension/${path}`,
@@ -37,6 +38,7 @@ beforeEach(async () => {
   getContexts.mockReset().mockResolvedValue([]);
   createDocument.mockReset().mockResolvedValue(undefined);
   storageGet.mockReset().mockResolvedValue({});
+  storageOnChanged.mockClear();
   getURL.mockClear();
   openPopup.mockReset().mockResolvedValue(undefined);
   vi.stubGlobal("chrome", {
@@ -50,7 +52,10 @@ beforeEach(async () => {
     },
     tabs: { sendMessage: tabsSendMessage },
     offscreen: { createDocument },
-    storage: { local: { get: storageGet } },
+    storage: {
+      local: { get: storageGet },
+      onChanged: { addListener: storageOnChanged },
+    },
     webNavigation: {
       onHistoryStateUpdated: { addListener: historyListener },
       onReferenceFragmentUpdated: { addListener: fragmentListener },
@@ -132,9 +137,16 @@ it("ignores malformed sound/new-question requests and untrusted senders", () => 
     { type: "PLAY_SOUND", target: "offscreen", soundId: "default" },
     { type: "NEW_QUESTION_DETECTED", extra: "private" },
     { type: "SESSION_STARTED_DETECTED", extra: "private" },
+    { type: "STOP_ALERT_SOUND", extra: "private" },
   ]) {
     expect(messageListener()(message, contentSender)).toBe(false);
   }
+  expect(
+    messageListener()(
+      { type: "STOP_ALERT_SOUND" },
+      { id: "other-extension" },
+    ),
+  ).toBe(false);
   expect(
     messageListener()(
       { type: "NEW_QUESTION_DETECTED" },
@@ -162,9 +174,16 @@ it("plays the registered default sound for an accepted new question", async () =
       type: "PLAY_SOUND",
       target: "offscreen",
       soundId: "default",
+      volume: 1,
+      repeat: false,
     }),
   );
-  expect(storageGet).toHaveBeenCalledWith(["soundEnabled", "selectedSoundId"]);
+  expect(storageGet).toHaveBeenCalledWith([
+    "soundEnabled",
+    "selectedSoundId",
+    "soundVolume",
+    "repeatAlert",
+  ]);
   expect(createDocument).toHaveBeenCalledWith({
     url: "offscreen/offscreen.html",
     reasons: ["AUDIO_PLAYBACK"],
@@ -181,9 +200,16 @@ it("plays the registered sound for a detected class start", async () => {
       type: "PLAY_SOUND",
       target: "offscreen",
       soundId: "default",
+      volume: 1,
+      repeat: false,
     }),
   );
-  expect(storageGet).toHaveBeenCalledWith(["soundEnabled", "selectedSoundId"]);
+  expect(storageGet).toHaveBeenCalledWith([
+    "soundEnabled",
+    "selectedSoundId",
+    "soundVolume",
+    "repeatAlert",
+  ]);
   expect(createDocument).toHaveBeenCalledWith({
     url: "offscreen/offscreen.html",
     reasons: ["AUDIO_PLAYBACK"],
@@ -235,6 +261,8 @@ it("plays a manual preview even when sound is disabled", async () => {
       type: "PLAY_SOUND",
       target: "offscreen",
       soundId: "bubble",
+      volume: 1,
+      repeat: false,
     }),
   );
   expect(createDocument).toHaveBeenCalledTimes(1);
@@ -265,6 +293,8 @@ it("falls back to the default sound id for an unknown persisted value", async ()
       type: "PLAY_SOUND",
       target: "offscreen",
       soundId: "default",
+      volume: 1,
+      repeat: false,
     }),
   );
 });
@@ -284,6 +314,109 @@ it("logs preference read failures without leaking details or playing audio", asy
   expect(createDocument).not.toHaveBeenCalled();
   expect(runtimeSendMessage).not.toHaveBeenCalled();
   log.mockRestore();
+});
+
+function storageChanged(changes: Record<string, { newValue?: unknown }>) {
+  return (
+    storageOnChanged.mock.calls[0]?.[0] as (
+      changes: Record<string, { newValue?: unknown }>,
+      area: string,
+    ) => void
+  )(changes, "local");
+}
+
+it("applies the saved volume and repeats a new-question alert when enabled", async () => {
+  storageGet.mockResolvedValue({
+    soundEnabled: true,
+    selectedSoundId: "bubble",
+    soundVolume: 40,
+    repeatAlert: true,
+  });
+  messageListener()({ type: "NEW_QUESTION_DETECTED" }, contentSender);
+  await vi.waitFor(() =>
+    expect(runtimeSendMessage).toHaveBeenCalledWith({
+      type: "PLAY_SOUND",
+      target: "offscreen",
+      soundId: "bubble",
+      volume: 0.4,
+      repeat: true,
+    }),
+  );
+});
+
+it("plays a class start once even when repeat is enabled", async () => {
+  storageGet.mockResolvedValue({ repeatAlert: true });
+  messageListener()({ type: "SESSION_STARTED_DETECTED" }, contentSender);
+  await vi.waitFor(() =>
+    expect(runtimeSendMessage).toHaveBeenCalledWith({
+      type: "PLAY_SOUND",
+      target: "offscreen",
+      soundId: "default",
+      volume: 1,
+      repeat: false,
+    }),
+  );
+});
+
+it("stops a repeated alert when the content reports the question is over", async () => {
+  getContexts.mockResolvedValue([
+    { documentUrl: getURL("offscreen/offscreen.html") },
+  ]);
+  expect(
+    messageListener()({ type: "STOP_ALERT_SOUND" }, contentSender),
+  ).toBe(false);
+  await vi.waitFor(() =>
+    expect(runtimeSendMessage).toHaveBeenCalledExactlyOnceWith({
+      type: "STOP_SOUND",
+      target: "offscreen",
+    }),
+  );
+  expect(createDocument).not.toHaveBeenCalled();
+  expect(storageGet).not.toHaveBeenCalled();
+});
+
+it("does not create the offscreen document or send a stop when nothing is playing", async () => {
+  messageListener()({ type: "STOP_ALERT_SOUND" }, contentSender);
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(createDocument).not.toHaveBeenCalled();
+  expect(runtimeSendMessage).not.toHaveBeenCalled();
+});
+
+it("stops a repeated alert when sound or repeat is turned off in storage", async () => {
+  getContexts.mockResolvedValue([
+    { documentUrl: getURL("offscreen/offscreen.html") },
+  ]);
+  storageChanged({ repeatAlert: { newValue: false } });
+  await vi.waitFor(() =>
+    expect(runtimeSendMessage).toHaveBeenCalledExactlyOnceWith({
+      type: "STOP_SOUND",
+      target: "offscreen",
+    }),
+  );
+  runtimeSendMessage.mockClear();
+  storageChanged({ soundVolume: { newValue: 20 } });
+  storageChanged({ repeatAlert: { newValue: true } });
+  await Promise.resolve();
+  expect(runtimeSendMessage).not.toHaveBeenCalled();
+});
+
+it("a manual preview plays once at the saved volume", async () => {
+  storageGet.mockResolvedValue({
+    selectedSoundId: "bubble",
+    soundVolume: 30,
+    repeatAlert: true,
+  });
+  messageListener()({ type: "PREVIEW_SOUND" }, testerSender);
+  await vi.waitFor(() =>
+    expect(runtimeSendMessage).toHaveBeenCalledWith({
+      type: "PLAY_SOUND",
+      target: "offscreen",
+      soundId: "bubble",
+      volume: 0.3,
+      repeat: false,
+    }),
+  );
 });
 
 afterEach(() => vi.unstubAllGlobals());

@@ -134,9 +134,14 @@ main {
   cursor: pointer;
 }
 .setting-checkbox:disabled,
-select:disabled {
-  opacity: 0.55;
-  cursor: wait;
+select:disabled,
+.volume-slider:disabled { opacity: 0.55; cursor: wait; }
+.volume-slider {
+  flex: 0 0 6.5rem;
+  width: 6.5rem;
+  margin: 0;
+  accent-color: var(--inoti-brand);
+  cursor: pointer;
 }
 .sound-choice-label {
   flex: 1;

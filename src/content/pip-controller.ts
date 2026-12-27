@@ -39,6 +39,7 @@ export function createPipController(
   ) => PipView = createConfiguredPipView,
   rootFontSize: () => number = () =>
     parseFloat(getComputedStyle(document.documentElement).fontSize),
+  onAnswered: () => void = () => {},
 ) {
   const log = logger("pip");
   let status: PipStatus = { state: "CLOSED", opening: false };
@@ -77,6 +78,8 @@ export function createPipController(
     view.idle();
     update({ state: "OPEN_IDLE", opening: false });
     log("PiP -> idle after answer");
+    // Let the page stop any repeated alert sound for this question.
+    onAnswered();
   };
   // Transient screens (question ended, class started): after a fixed delay the
   // window returns to idle unless a newer event or a close already replaced it.

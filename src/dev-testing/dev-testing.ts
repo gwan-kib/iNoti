@@ -12,6 +12,7 @@ import { watchPulsePreference } from "../shared/alert-preference";
 import { createNewQuestionAlerts } from "../shared/new-question";
 import { createSessionStartAlerts } from "../shared/session-start";
 import {
+  requestAlertStop,
   requestNewQuestionSound,
   requestSessionStartSound,
 } from "../shared/sound-request";
@@ -21,9 +22,13 @@ import {
   resolveSoundId,
 } from "../shared/sounds";
 import {
+  DEFAULT_SOUND_VOLUME,
   loadSoundPreferences,
+  saveRepeatAlert,
   saveSelectedSoundId,
   saveSoundEnabled,
+  saveSoundVolume,
+  soundVolume,
 } from "../shared/sound-preference";
 import { PIP_DIMENSIONS_REM } from "../shared/pip-dimensions";
 import { followPipSize } from "./preview-size";
@@ -62,6 +67,7 @@ function initDevTester() {
     () => window.focus(),
     () => {
       preview.idle();
+      requestAlertStop();
       controller.answered();
       appendLog("question answered");
     },
@@ -156,6 +162,7 @@ function initDevTester() {
         () => window.focus(),
         () => {
           preview.idle();
+          requestAlertStop();
           onAnswered();
         },
       );
@@ -169,6 +176,8 @@ function initDevTester() {
       }
       return view;
     },
+    undefined,
+    () => requestAlertStop(),
   );
 
   // Exercise the real new-question acceptance path: the production sound request
@@ -181,6 +190,7 @@ function initDevTester() {
         controller.question(detectedAt);
       },
       showEnded: (endedAt) => {
+        requestAlertStop();
         preview.ended(endedAt);
         controller.ended(endedAt);
       },
@@ -202,6 +212,9 @@ function initDevTester() {
   // Sound section: exercises the real request -> worker -> offscreen path and
   // reflects the saved preference the worker reads, without a fake player.
   const soundToggle = required<HTMLInputElement>("sound-alerts");
+  const repeatToggle = required<HTMLInputElement>("repeat-alert");
+  const soundVolumeInput = required<HTMLInputElement>("sound-volume");
+  const soundVolumeValue = required<HTMLElement>("sound-volume-value");
   const soundChoice = required<HTMLSelectElement>("sound-choice");
   const soundStatus = required<HTMLElement>("sound-status");
   for (const option of SOUND_OPTIONS) {
@@ -212,13 +225,18 @@ function initDevTester() {
   }
   let soundEnabledValue = true;
   let soundIdValue = DEFAULT_SOUND_ID;
+  let volumeValue = DEFAULT_SOUND_VOLUME;
+  let repeatValue = false;
   const renderSound = () => {
     soundToggle.checked = soundEnabledValue;
+    repeatToggle.checked = repeatValue;
+    soundVolumeInput.value = String(volumeValue);
+    soundVolumeValue.textContent = `${volumeValue}%`;
     soundChoice.value = soundIdValue;
     const label =
       SOUND_OPTIONS.find((option) => option.id === soundIdValue)?.label ??
       soundIdValue;
-    soundStatus.textContent = `Saved: ${soundEnabledValue ? "on" : "off"} · ${label}`;
+    soundStatus.textContent = `Saved: ${soundEnabledValue ? "on" : "off"} · ${label} · Volume ${volumeValue}% · Repeat ${repeatValue ? "on" : "off"}`;
   };
   renderSound();
   void loadSoundPreferences()
@@ -230,6 +248,8 @@ function initDevTester() {
       }
       soundEnabledValue = preferences.enabled;
       soundIdValue = preferences.soundId;
+      volumeValue = preferences.volume;
+      repeatValue = preferences.repeat;
       renderSound();
     })
     .catch(() => {
@@ -246,6 +266,38 @@ function initDevTester() {
       })
       .catch(() => {
         soundEnabledValue = previous;
+        renderSound();
+        soundStatus.textContent = "Could not save the sound preference.";
+      });
+  });
+  repeatToggle.addEventListener("change", () => {
+    const next = repeatToggle.checked;
+    const previous = repeatValue;
+    repeatValue = next;
+    renderSound();
+    void saveRepeatAlert(next)
+      .then(() => {
+        appendLog("repeat alert preference saved", { enabled: next });
+      })
+      .catch(() => {
+        repeatValue = previous;
+        renderSound();
+        soundStatus.textContent = "Could not save the sound preference.";
+      });
+  });
+  soundVolumeInput.addEventListener("input", () => {
+    soundVolumeValue.textContent = `${soundVolume(Number(soundVolumeInput.value))}%`;
+  });
+  soundVolumeInput.addEventListener("change", () => {
+    const previous = volumeValue;
+    volumeValue = soundVolume(Number(soundVolumeInput.value));
+    renderSound();
+    void saveSoundVolume(volumeValue)
+      .then(() => {
+        appendLog("sound volume saved", { volume: volumeValue });
+      })
+      .catch(() => {
+        volumeValue = previous;
         renderSound();
         soundStatus.textContent = "Could not save the sound preference.";
       });

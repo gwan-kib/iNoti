@@ -5,14 +5,20 @@ import {
   isPreviewSoundMessage,
   isOpenSettingsMessage,
   isSessionStartedDetectedMessage,
+  isStopAlertSoundMessage,
   type NavigationChangedMessage,
   type PlaySoundMessage,
+  type StopSoundMessage,
 } from "../shared/messages";
 import { resolveSoundId, type SoundId } from "../shared/sounds";
 import {
-  SOUND_ENABLED_KEY,
+  REPEAT_ALERT_KEY,
   SELECTED_SOUND_KEY,
+  SOUND_ENABLED_KEY,
+  SOUND_VOLUME_KEY,
+  repeatAlert,
   soundEnabled,
+  soundVolume,
 } from "../shared/sound-preference";
 
 const log = logger("worker");
@@ -131,17 +137,28 @@ async function ensureOffscreenDocument(): Promise<void> {
   await creatingOffscreen;
 }
 
+interface AlertSoundPreferences {
+  enabled: boolean;
+  soundId: SoundId;
+  volume: number;
+  repeat: boolean;
+}
+
 async function readSoundPreferences(): Promise<
-  { enabled: boolean; soundId: SoundId } | undefined
+  AlertSoundPreferences | undefined
 > {
   try {
     const values = await chrome.storage.local.get([
       SOUND_ENABLED_KEY,
       SELECTED_SOUND_KEY,
+      SOUND_VOLUME_KEY,
+      REPEAT_ALERT_KEY,
     ]);
     return {
       enabled: soundEnabled(values[SOUND_ENABLED_KEY]),
       soundId: resolveSoundId(values[SELECTED_SOUND_KEY]),
+      volume: soundVolume(values[SOUND_VOLUME_KEY]),
+      repeat: repeatAlert(values[REPEAT_ALERT_KEY]),
     };
   } catch (error) {
     // A failed preference read must not surprise the user with audio.
@@ -150,37 +167,62 @@ async function readSoundPreferences(): Promise<
   }
 }
 
-async function playRegisteredSound(soundId: SoundId): Promise<void> {
+async function playRegisteredSound(
+  soundId: SoundId,
+  volumePercent: number,
+  repeat: boolean,
+): Promise<void> {
   try {
     await ensureOffscreenDocument();
     const message: PlaySoundMessage = {
       type: "PLAY_SOUND",
       target: "offscreen",
       soundId,
+      volume: volumePercent / 100,
+      repeat,
     };
     await chrome.runtime.sendMessage(message);
-    log("sound playback requested", { soundId });
+    log("sound playback requested", { soundId, repeat });
   } catch (error) {
     log("sound playback request failed", { reason: safeError(error) });
   }
 }
 
-async function playSoundForAlert(): Promise<void> {
+async function stopRepeatingSound(): Promise<void> {
+  try {
+    // Never create an offscreen document just to stop: nothing is playing then.
+    if (!(await hasOffscreenDocument())) return;
+    const message: StopSoundMessage = { type: "STOP_SOUND", target: "offscreen" };
+    await chrome.runtime.sendMessage(message);
+    log("alert sound stopped");
+  } catch (error) {
+    log("alert sound stop failed", { reason: safeError(error) });
+  }
+}
+
+async function playSoundForAlert(repeatAllowed: boolean): Promise<void> {
   const preferences = await readSoundPreferences();
   if (!preferences) return;
   if (!preferences.enabled) {
     // No offscreen document is created solely for a disabled alert.
     log("sound disabled");
+    // Turning sound off while a repeated alert is playing must also silence it.
+    void stopRepeatingSound();
     return;
   }
-  await playRegisteredSound(preferences.soundId);
+  await playRegisteredSound(
+    preferences.soundId,
+    preferences.volume,
+    repeatAllowed && preferences.repeat,
+  );
 }
 
 async function playSelectedSoundPreview(): Promise<void> {
-  // An explicit popup preview plays regardless of the enabled preference.
+  // An explicit popup preview plays once and regardless of the enabled
+  // preference. It uses the saved volume and replaces any active repeat loop.
   const preferences = await readSoundPreferences();
   if (!preferences) return;
-  await playRegisteredSound(preferences.soundId);
+  await playRegisteredSound(preferences.soundId, preferences.volume, false);
 }
 
 async function settingsPopupIsOpen(windowId: number): Promise<boolean> {
@@ -243,7 +285,8 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
       return false;
     }
     log("new question accepted by content");
-    void playSoundForAlert();
+    // A new question replaces any previous alert; repeat restarts for it.
+    void playSoundForAlert(true);
     return false;
   }
   if (isSessionStartedDetectedMessage(message)) {
@@ -252,8 +295,31 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
       return false;
     }
     log("session start accepted by content");
-    void playSoundForAlert();
+    // Class start plays once and replaces any previous question repeat.
+    void playSoundForAlert(false);
+    return false;
+  }
+  if (isStopAlertSoundMessage(message)) {
+    if (!isTrustedSoundSender(sender)) {
+      log("rejected sound request");
+      return false;
+    }
+    log("alert sound stop accepted by content");
+    void stopRepeatingSound();
     return false;
   }
   return false;
+});
+
+// A live preference change can end an active repeat loop without a page event.
+// storage.onChanged wakes the worker when the popup writes these keys.
+chrome.storage.onChanged?.addListener((changes, area) => {
+  if (area !== "local") return;
+  const soundOff =
+    SOUND_ENABLED_KEY in changes &&
+    !soundEnabled(changes[SOUND_ENABLED_KEY]?.newValue);
+  const repeatOff =
+    REPEAT_ALERT_KEY in changes &&
+    !repeatAlert(changes[REPEAT_ALERT_KEY]?.newValue);
+  if (soundOff || repeatOff) void stopRepeatingSound();
 });

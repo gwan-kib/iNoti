@@ -226,6 +226,14 @@ Consequences: the alert and auto join depend on iClicker's current prompt markup
 
 Evidence: synthetic detector, monitor lifecycle, controller/view, sound-request, auto-join preference, and worker tests. Live iClicker prompt timing, visibility, and whether the site accepts a scripted Join click remain manual browser checks.
 
+## D020: Repeat alerts loop in the offscreen player with explicit stops
+
+**Decision:** Volume and repeat are local sound preferences (`soundVolume` 0-100, default 100; `repeatAlert` boolean, default off). The worker decides whether a new-question alert repeats and sends a validated volume (0..1) and repeat flag with `PLAY_SOUND`. The offscreen player owns the 5-second repeat timer, and repeats stop when the worker sends `STOP_SOUND` after content reports the question ended, the user clicked **Answered**, the class page was left or hidden, or the user turned off sound or repeat. A new alert or class start replaces the running loop, and class starts always play once.
+
+**Why:** The offscreen document already owns audio playback, so repeating there keeps the worker free of long timers that Chrome may suspend, and needs no new permission. Content sends only generic event types; no page data crosses the boundary.
+
+**Consequences:** If the notification window is closed, repeat continues while the question stays active and stops when the question ends or the page is left. The panel is now 16rem by 12rem and shows a drag-handle icon in its brand row.
+
 ## Decisions still required
 
 - Per-question identity, cross-tab duplicate handling, and any future fingerprint policy.

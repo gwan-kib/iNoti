@@ -45,6 +45,22 @@
 :host([data-dragging="true"]) .monitoring-brand {
   cursor: grabbing;
 }
+.monitoring-drag-handle {
+  font-family: "Material Symbols Rounded";
+  font-size: 1.125rem;
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+  word-wrap: normal;
+  direction: ltr;
+  font-feature-settings: "liga";
+  -webkit-font-smoothing: antialiased;
+  margin-left: -0.125rem;
+  color: var(--inoti-text-secondary);
+}
 .monitoring-brand-text {
   font-size: 0.875rem;
   font-weight: 750;

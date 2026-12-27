@@ -39,6 +39,9 @@ it("drags the monitoring panel by its brand row and clamps it inside the viewpor
     (element) => element.id === "inoti-monitoring-control",
   )!;
   const brand = host.shadow!.children[1]!.children[0]!;
+  // A drag-handle icon marks the grab area in the brand row.
+  expect(brand.children[0]!.textContent).toBe("drag_indicator");
+  expect(brand.children[0]!.className).toContain("monitoring-drag-handle");
   Object.assign(host, {
     getBoundingClientRect: () => ({
       left: 700,

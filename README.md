@@ -19,7 +19,7 @@ iClicker questions open inside the class page, but you may be reading notes, a t
 - **Automatic monitoring.** While a supported iClicker class tab is open, iNoti starts monitoring by itself. There is no start button.
 - **Class-start alert.** When your instructor starts class, iClicker shows a "Your instructor started class." Join prompt on the course page. iNoti watches for that prompt and plays the selected sound and, if the notification window is open, shows a **Class started!** alert.
 - **Auto join class.** Turn on **Auto join class** in the popup and iNoti clicks the Join button once when the prompt appears. It is off by default.
-- **Sound alerts.** A short chime plays for each new question. Choose from six sounds and preview any of them from the popup.
+- **Sound alerts.** A short chime plays for each new question. Choose from six sounds, set the volume, preview the sound, and turn on **Repeat alert until answered** to replay the chime until you click **Answered**, the question ends, or you leave the class page.
 - **Optional notification window.** A small, always-on-top window shows when iNoti detected the question, an elapsed timer, and, during a question, **Go to Question** and **Answered** controls. It is optional: monitoring and sound keep working when it is closed.
 - **Question-ended notice.** When a question closes, the window shows the local end time and returns to waiting about two minutes later.
 - **Alert animation.** The alert gently pulses by default, with an option for a solid background. System reduced-motion settings are respected.
@@ -45,6 +45,8 @@ iNoti requires desktop Chrome 123 or newer.
 | -------------------------- | ------- | ------------------------------------------------------------------------------------------------ |
 | **Pulse iNoti background** | On      | Animates the alert background; turn it off for a solid background. Reduced motion also disables it. |
 | **Play sound**             | On      | Plays a chime for each new question. Turning it off keeps monitoring and visual alerts working.  |
+| **Volume**                 | 100%    | Sets the alert and preview sound volume. Range 0% to 100%.                                       |
+| **Repeat alert until answered** | Off | Replays the sound every 5 seconds until you click **Answered** in the notification window, the question ends, or you leave the class page. Class starts play once. |
 | **Sound**                  | Default | Picks the chime: Default, Bubble, Locked, Motion detected, Chime, or Aura.                       |
 | **Auto join class**        | Off     | Clicks Join once when the class-start Join prompt becomes visible. You must still be signed in.  |
 | **Test sound**             | —       | Previews the selected sound.                                                                     |
@@ -75,7 +77,7 @@ iNoti reads only iClicker URL/hash routes to recognize when a question starts, a
 - Opening the notification window during an already-active question does not replay the alert or sound.
 - Reloading the iClicker page resumes monitoring once the page loads; leaving the class or closing the tab stops it.
 - Memory Saver, frozen or discarded pages, reconnects, and sound while the iClicker tab is backgrounded or Chrome is minimized are not verified across every system.
-- Not implemented: volume control, quiz alerts, cross-tab deduplication, notification history/stacking, and session recovery.
+- Not implemented: saving the panel position across reloads, quiz alerts, cross-tab deduplication, notification history/stacking, and session recovery. Repeat alerts stop when the question ends; without the notification window open, there is no Answered button, so use **Play sound** or **Repeat alert** off to silence them sooner.
 
 ## Contributing
 

@@ -3,6 +3,7 @@ import type {
   NewQuestionDetectedMessage,
   PreviewSoundMessage,
   SessionStartedDetectedMessage,
+  StopAlertSoundMessage,
 } from "./messages";
 
 export type MessageSender = (message: unknown) => Promise<unknown> | void;
@@ -56,6 +57,17 @@ export function requestSessionStartSound(
     { type: "SESSION_STARTED_DETECTED" } satisfies SessionStartedDetectedMessage,
     log,
   );
+}
+
+// Ask the worker to stop any repeated alert sound. Sent when the user marks the
+// question answered, the question ends, or the class page is left. It carries
+// no page data.
+export function requestAlertStop(
+  sender: MessageSender = defaultSender,
+  log = logger("content"),
+) {
+  log("alert sound stop requested");
+  send(sender, { type: "STOP_ALERT_SOUND" } satisfies StopAlertSoundMessage, log);
 }
 
 // Explicit popup preview of the selected sound. Unlike a new-question alert this

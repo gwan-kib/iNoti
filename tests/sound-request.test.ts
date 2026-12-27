@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
 import {
+  requestAlertStop,
   requestNewQuestionSound,
   requestSessionStartSound,
   requestSoundPreview,
@@ -19,6 +20,12 @@ it("sends a generic class-start sound request with no user data", () => {
   expect(send).toHaveBeenCalledExactlyOnceWith({
     type: "SESSION_STARTED_DETECTED",
   });
+});
+
+it("sends a generic alert stop request with no user data", () => {
+  const send = vi.fn();
+  requestAlertStop(send, () => {});
+  expect(send).toHaveBeenCalledExactlyOnceWith({ type: "STOP_ALERT_SOUND" });
 });
 
 it("sends an explicit preview request", () => {

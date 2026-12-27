@@ -226,9 +226,14 @@ code {
   font: inherit;
   font-size: 0.8125rem;
 }
-.sound-choice select:focus-visible {
+.sound-choice select:focus-visible,
+.sound-choice input[type="range"]:focus-visible {
   outline: 0.125rem solid var(--inoti-focus);
   outline-offset: 0.125rem;
+}
+.sound-choice input[type="range"] {
+  accent-color: var(--inoti-brand);
+  cursor: pointer;
 }
 .sound-status {
   font-size: 0.8125rem;

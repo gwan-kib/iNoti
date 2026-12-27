@@ -20,6 +20,7 @@ import {
 import { createNewQuestionAlerts } from "../shared/new-question";
 import { createSessionStartAlerts } from "../shared/session-start";
 import {
+  requestAlertStop,
   requestNewQuestionSound,
   requestSessionStartSound,
 } from "../shared/sound-request";
@@ -52,10 +53,17 @@ function controlShouldShow(): boolean {
   return status.monitoring || Boolean(status.watching);
 }
 
-const controller = createPipController(documentPip(window), (next) => {
-  pipStatus = next;
-  control.render(panelStatus());
-});
+const controller = createPipController(
+  documentPip(window),
+  (next) => {
+    pipStatus = next;
+    control.render(panelStatus());
+  },
+  undefined,
+  undefined,
+  // Marking the question answered in the window stops a repeated alert sound.
+  () => requestAlertStop(),
+);
 
 const control = createMonitoringControl(document, () => {
   if (suspended || previous.state === "UNSUPPORTED") return;
@@ -67,7 +75,11 @@ const control = createMonitoringControl(document, () => {
 const alerts = createNewQuestionAlerts({
   requestSound: () => requestNewQuestionSound(),
   showQuestion: (detectedAt) => controller.question(detectedAt),
-  showEnded: (endedAt) => controller.ended(endedAt),
+  showEnded: (endedAt) => {
+    // The question is over, so a repeated alert sound must stop.
+    requestAlertStop();
+    controller.ended(endedAt);
+  },
 });
 
 const sessionAlerts = createSessionStartAlerts({
@@ -165,6 +177,7 @@ function evaluateHash(hash: string, source: "hashchange" | "webNavigation") {
   ) {
     // Leaving the class/session ends the old session and closes its window; a
     // supported replacement session stays monitored without a new user action.
+    requestAlertStop();
     controller.close();
   }
   previous = next;
@@ -183,6 +196,8 @@ window.addEventListener("hashchange", (event) => {
 window.addEventListener("pagehide", () => {
   suspended = true;
   stopSessionWatch();
+  // Leaving or reloading the page ends any repeated alert sound.
+  requestAlertStop();
   controller.close();
   control.hide();
 });

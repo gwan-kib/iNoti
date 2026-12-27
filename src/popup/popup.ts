@@ -5,9 +5,13 @@ import {
   type PreferenceStorage,
 } from "../shared/alert-preference";
 import {
+  REPEAT_ALERT_KEY,
   SELECTED_SOUND_KEY,
   SOUND_ENABLED_KEY,
+  SOUND_VOLUME_KEY,
+  repeatAlert,
   soundEnabled,
+  soundVolume,
 } from "../shared/sound-preference";
 import {
   AUTO_JOIN_KEY,
@@ -93,6 +97,67 @@ export function bindAutoJoinSetting(
   );
 }
 
+export function bindRepeatAlertSetting(
+  input: HTMLInputElement,
+  status: HTMLElement,
+  storage: PreferenceStorage,
+) {
+  return bindBooleanSetting(
+    input,
+    status,
+    storage,
+    REPEAT_ALERT_KEY,
+    repeatAlert,
+  );
+}
+
+// Volume is a local whole percent (0-100). The value label updates while the
+// slider moves, and only a finished change is written to storage.
+export async function bindSoundVolume(
+  input: HTMLInputElement,
+  status: HTMLElement,
+  storage: PreferenceStorage,
+  valueLabel?: HTMLElement,
+) {
+  let saved = soundVolume(undefined);
+  const show = (volume: number) => {
+    if (valueLabel) valueLabel.textContent = `${volume}%`;
+  };
+  input.disabled = true;
+  try {
+    saved = soundVolume(
+      (await storage.local.get(SOUND_VOLUME_KEY))[SOUND_VOLUME_KEY],
+    );
+    input.value = String(saved);
+    show(saved);
+    input.disabled = false;
+  } catch {
+    status.textContent =
+      "Could not load preference. Reopen the popup to retry.";
+    return;
+  }
+  input.addEventListener("input", () => {
+    show(soundVolume(Number(input.value)));
+  });
+  input.addEventListener("change", async () => {
+    input.disabled = true;
+    const next = soundVolume(Number(input.value));
+    status.textContent = "";
+    try {
+      await storage.local.set({ [SOUND_VOLUME_KEY]: next });
+      saved = next;
+      input.value = String(next);
+      show(next);
+    } catch {
+      input.value = String(saved);
+      show(saved);
+      status.textContent = "Could not save preference. Please try again.";
+    } finally {
+      input.disabled = false;
+    }
+  });
+}
+
 export function populateSoundOptions(select: HTMLSelectElement) {
   for (const option of SOUND_OPTIONS) {
     const element = document.createElement("option");
@@ -169,6 +234,19 @@ function initPopup() {
   const soundInput = document.querySelector<HTMLInputElement>("#sound-alerts");
   if (soundInput && status && storage)
     void bindSoundSetting(soundInput, status, storage);
+  const repeatInput =
+    document.querySelector<HTMLInputElement>("#repeat-alert");
+  if (repeatInput && status && storage)
+    void bindRepeatAlertSetting(repeatInput, status, storage);
+  const volumeInput =
+    document.querySelector<HTMLInputElement>("#sound-volume");
+  if (volumeInput && status && storage)
+    void bindSoundVolume(
+      volumeInput,
+      status,
+      storage,
+      document.querySelector<HTMLElement>("#sound-volume-value") ?? undefined,
+    );
   const autoJoinInput =
     document.querySelector<HTMLInputElement>("#auto-join");
   if (autoJoinInput && status && storage)

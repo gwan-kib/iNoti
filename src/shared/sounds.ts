@@ -25,6 +25,9 @@ export const SOUND_OPTIONS: readonly SoundOption[] = [
 
 export const DEFAULT_SOUND_ID: SoundId = SOUND_OPTIONS[0]!.id;
 
+// Delay between repeated alert sounds while a question is still unanswered.
+export const SOUND_REPEAT_INTERVAL_MS = 5000;
+
 export function isSoundId(value: unknown): value is SoundId {
   return (
     typeof value === "string" &&

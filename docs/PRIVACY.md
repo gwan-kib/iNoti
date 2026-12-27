@@ -36,6 +36,8 @@ iNoti stores the following preferences in `chrome.storage.local`:
 
 - whether sound alerts are enabled;
 - which bundled notification sound is selected;
+- the sound volume (0-100%);
+- whether **Repeat alert until answered** is enabled;
 - whether the visual alert uses a pulsing background; and
 - whether **Auto join class** is enabled.
 
@@ -70,7 +72,7 @@ The limited information processed by iNoti is used only to provide the extension
 1. determine whether the user is on a supported iClicker class route;
 2. detect a transition into a new answerable question;
 3. detect when iClicker's class-start Join prompt becomes visible, and click its Join button when **Auto join class** is enabled;
-4. play the user's selected notification sound;
+4. play the user's selected notification sound at the saved volume, and repeat it while a question is unanswered when the user turns on **Repeat alert until answered**;
 5. update the optional visual notification window; and
 6. remember the user's local extension preferences.
 
@@ -96,13 +98,13 @@ Navigation events are filtered to the top-level `https://student.iclicker.com` o
 
 ### `storage`
 
-The `storage` permission is used only to save local extension preferences such as sound selection, sound enabled/disabled state, the visual pulse setting, and the auto-join setting.
+The `storage` permission is used only to save local extension preferences such as sound selection, sound enabled/disabled state, volume, repeat-alert setting, the visual pulse setting, and the auto-join setting.
 
 ### `offscreen`
 
 The `offscreen` permission is used only to create a Manifest V3 audio playback document for bundled notification sounds.
 
-The offscreen document receives only the selected sound identifier. It does not receive question text, answers, class content, or browsing history.
+The offscreen document receives only the selected sound identifier, a volume value, and a repeat flag. It does not receive question text, answers, class content, or browsing history.
 
 ## Sound files
 

@@ -350,6 +350,34 @@ it("returns to idle after an answer and keeps the next question eligible", async
   expect(view.question).toHaveBeenLastCalledWith(200);
 });
 
+it("notifies the page when the user marks the question answered", async () => {
+  const pip = Object.assign(new EventTarget(), {
+    document: {} as Document,
+    closed: false,
+    close: vi.fn(),
+  });
+  const view = { idle: vi.fn(), session: vi.fn(), question: vi.fn(), ended: vi.fn() };
+  const onAnswered = vi.fn();
+  let answer!: () => void;
+  const controller = createPipController(
+    { requestWindow: async () => pip as unknown as Window },
+    vi.fn(),
+    (_document, answerQuestion) => {
+      answer = answerQuestion;
+      return view;
+    },
+    () => 16,
+    onAnswered,
+  );
+  await controller.open();
+  controller.question(100);
+  answer();
+  expect(onAnswered).toHaveBeenCalledOnce();
+  // An idle window cannot report an answer, so the stop callback stays silent.
+  answer();
+  expect(onAnswered).toHaveBeenCalledOnce();
+});
+
 it("ignores an answer when no question is active", async () => {
   const pip = Object.assign(new EventTarget(), {
     document: {} as Document,

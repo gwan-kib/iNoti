@@ -79,7 +79,7 @@ export function createMonitoringControl(
   symbols.setAttribute("rel", "stylesheet");
   symbols.setAttribute(
     "href",
-    "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=close,settings&display=block",
+    "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=drag_indicator,close,settings&display=block",
   );
   symbols.setAttribute("referrerpolicy", "no-referrer");
   const style = document.createElement("style");
@@ -92,10 +92,14 @@ export function createMonitoringControl(
   const brand = document.createElement("div");
   brand.className = "monitoring-brand";
   brand.title = "Drag to move iNoti";
+  const dragHandle = document.createElement("span");
+  dragHandle.className = "material-symbols-rounded monitoring-drag-handle";
+  dragHandle.textContent = "drag_indicator";
+  dragHandle.setAttribute("aria-hidden", "true");
   const brandText = document.createElement("span");
   brandText.className = "monitoring-brand-text";
   brandText.textContent = "iNoti";
-  brand.append(createBrandLogo(document), brandText);
+  brand.append(dragHandle, createBrandLogo(document), brandText);
   const settings = document.createElement("button");
   settings.type = "button";
   settings.className = "monitoring-settings";
