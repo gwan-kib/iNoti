@@ -13,13 +13,14 @@ afterEach(() => {
 function parts(document: DocumentFake) {
   const main = document.body.children[0]!;
   const center = main.children[1]!;
-  const actions = center.children[4]!;
+  const actions = center.children[5]!;
   return {
     brand: main.children[0]!,
     title: center.children[0]!,
     time: center.children[1]!,
     elapsed: center.children[2]!,
     detail: center.children[3]!,
+    result: center.children[4]!,
     goToQuestion: actions.children[0]!,
     answered: actions.children[1]!,
   };
@@ -32,7 +33,14 @@ function fixture(rootFontSize = () => 16) {
   });
   const requestWindow = vi.fn<() => Promise<Window>>();
   const changed = vi.fn();
-  const view = { idle: vi.fn(), session: vi.fn(), question: vi.fn(), ended: vi.fn() };
+  const view = {
+    idle: vi.fn(),
+    session: vi.fn(),
+    question: vi.fn(),
+    answered: vi.fn(),
+    ended: vi.fn(),
+    result: vi.fn(),
+  };
   const controller = createPipController({ requestWindow }, changed, () => view, rootFontSize);
   return { pip, requestWindow, changed, view, controller };
 }
@@ -235,6 +243,76 @@ it("only ends a detected active question once and accepts the next question", as
   expect(f.view.ended).toHaveBeenCalledOnce();
 });
 
+it("shows the question still ongoing after Answered and shows results when it ends", () => {
+  vi.useFakeTimers();
+  const page = Object.assign(new EventTarget(), {
+    setInterval: vi.fn(() => 7),
+    clearInterval: vi.fn(),
+  });
+  const document = Object.assign(new DocumentFake(), { defaultView: page });
+  const view = createPipView(document as unknown as Document);
+  const p = parts(document);
+  view.setPulseEnabled(true);
+  view.question(1_700_000_000_000);
+  view.answered();
+  expect(p.title.textContent).toBe("Question still ongoing");
+  expect(p.brand.textContent).toBe("iNotiAnswered");
+  expect(p.detail.hidden).toBe(false);
+  expect(p.detail.textContent).toContain("question ends");
+  expect(p.elapsed.hidden).toBe(false);
+  expect(p.goToQuestion.hidden).toBe(true);
+  expect(p.answered.hidden).toBe(true);
+  expect(document.body.attributes.get("data-question-active")).toBe("false");
+  // The question is live, so its timer keeps running until it ends.
+  expect(page.clearInterval).not.toHaveBeenCalled();
+  view.result({ yourAnswer: "D", correctAnswer: "C", outcome: "incorrect" });
+  expect(p.result.hidden).toBe(true);
+  view.ended(1_700_000_060_000, {
+    yourAnswer: "D",
+    correctAnswer: "C, D",
+    outcome: "correct",
+  });
+  expect(page.clearInterval).toHaveBeenCalledExactlyOnceWith(7);
+  expect(p.title.textContent).toBe("Question ended");
+  expect(p.detail.hidden).toBe(true);
+  expect(p.result.hidden).toBe(false);
+  expect(p.result.children[0]!.hidden).toBe(false);
+  expect(p.result.children[0]!.textContent).toBe("Correct");
+  expect(p.result.children[0]!.attributes.get("data-outcome")).toBe("correct");
+  const answers = p.result.children[1]!;
+  expect(answers.children[0]!.textContent).toBe("Your AnswerD");
+  expect(answers.children[1]!.textContent).toBe("Correct AnswerC, D");
+  expect(p.result.children[2]!.hidden).toBe(true);
+  view.idle();
+  expect(p.result.hidden).toBe(true);
+});
+
+it("adds answer results to the ended screen and handles a missing correct answer", () => {
+  const document = new DocumentFake();
+  const view = createPipView(document as unknown as Document);
+  const p = parts(document);
+  view.question(Date.now());
+  view.ended(1_700_000_000_000);
+  expect(p.title.textContent).toBe("Question ended");
+  expect(p.result.hidden).toBe(true);
+  expect(p.detail.hidden).toBe(false);
+  view.result({ yourAnswer: "D", correctAnswer: "C", outcome: "incorrect" });
+  expect(p.result.hidden).toBe(false);
+  expect(p.detail.hidden).toBe(true);
+  expect(p.result.children[0]!.textContent).toBe("Incorrect");
+  expect(p.result.children[0]!.attributes.get("data-outcome")).toBe("incorrect");
+  expect(p.result.children[1]!.children[1]!.textContent).toBe("Correct AnswerC");
+  // The no-answer-key variant shows only your answer and a short note.
+  view.result({ yourAnswer: "D", outcome: "unknown" });
+  expect(p.result.children[0]!.hidden).toBe(true);
+  expect(p.result.children[1]!.children[1]!.hidden).toBe(true);
+  expect(p.result.children[2]!.hidden).toBe(false);
+  expect(p.result.children[2]!.textContent).toBe("No correct answer shown.");
+  // A new question clears the previous result.
+  view.question(Date.now());
+  expect(p.result.hidden).toBe(true);
+});
+
 it("stops the elapsed timer and pulse on end, then restores the next alert", () => {
   const page = Object.assign(new EventTarget(), {
     setInterval: vi.fn(() => 7),
@@ -320,14 +398,21 @@ it("forwards the answered control through the configured view", () => {
   view.idle();
 });
 
-it("returns to idle after an answer and keeps the next question eligible", async () => {
+it("shows the question still ongoing after an answer and keeps the next question eligible", async () => {
   const pip = Object.assign(new EventTarget(), {
     document: {} as Document,
     closed: false,
     close: vi.fn(),
   });
   const changed = vi.fn();
-  const view = { idle: vi.fn(), session: vi.fn(), question: vi.fn(), ended: vi.fn() };
+  const view = {
+    idle: vi.fn(),
+    session: vi.fn(),
+    question: vi.fn(),
+    answered: vi.fn(),
+    ended: vi.fn(),
+    result: vi.fn(),
+  };
   let onAnswered!: () => void;
   const controller = createPipController(
     { requestWindow: async () => pip as unknown as Window },
@@ -341,11 +426,15 @@ it("returns to idle after an answer and keeps the next question eligible", async
   await controller.open();
   controller.question(100);
   onAnswered();
-  expect(view.idle).toHaveBeenCalledTimes(2);
+  expect(view.answered).toHaveBeenCalledOnce();
+  expect(view.idle).toHaveBeenCalledOnce();
   expect(changed).toHaveBeenLastCalledWith({
-    state: "OPEN_IDLE",
+    state: "QUESTION_ANSWERED",
     opening: false,
   });
+  // Ending from the answered screen still shows the ended screen.
+  controller.ended(150);
+  expect(view.ended).toHaveBeenLastCalledWith(150);
   controller.question(200);
   expect(view.question).toHaveBeenLastCalledWith(200);
 });
@@ -356,7 +445,14 @@ it("notifies the page when the user marks the question answered", async () => {
     closed: false,
     close: vi.fn(),
   });
-  const view = { idle: vi.fn(), session: vi.fn(), question: vi.fn(), ended: vi.fn() };
+  const view = {
+    idle: vi.fn(),
+    session: vi.fn(),
+    question: vi.fn(),
+    answered: vi.fn(),
+    ended: vi.fn(),
+    result: vi.fn(),
+  };
   const onAnswered = vi.fn();
   let answer!: () => void;
   const controller = createPipController(
@@ -385,7 +481,14 @@ it("ignores an answer when no question is active", async () => {
     close: vi.fn(),
   });
   const changed = vi.fn();
-  const view = { idle: vi.fn(), session: vi.fn(), question: vi.fn(), ended: vi.fn() };
+  const view = {
+    idle: vi.fn(),
+    session: vi.fn(),
+    question: vi.fn(),
+    answered: vi.fn(),
+    ended: vi.fn(),
+    result: vi.fn(),
+  };
   let onAnswered!: () => void;
   const controller = createPipController(
     { requestWindow: async () => pip as unknown as Window },
@@ -399,10 +502,32 @@ it("ignores an answer when no question is active", async () => {
   await controller.open();
   onAnswered();
   expect(view.idle).toHaveBeenCalledOnce();
+  expect(view.answered).not.toHaveBeenCalled();
   expect(changed).toHaveBeenLastCalledWith({
     state: "OPEN_IDLE",
     opening: false,
   });
+});
+
+it("accepts answer results only on the ended screen", async () => {
+  const f = fixture();
+  const result = {
+    yourAnswer: "D",
+    correctAnswer: "C",
+    outcome: "incorrect" as const,
+  };
+  f.requestWindow.mockResolvedValue(f.pip as unknown as Window);
+  await f.controller.open();
+  f.controller.question(1);
+  f.controller.result(result);
+  expect(f.view.result).not.toHaveBeenCalled();
+  f.controller.ended(2, result);
+  expect(f.view.ended).toHaveBeenLastCalledWith(2, result);
+  f.controller.result(result);
+  expect(f.view.result).toHaveBeenCalledExactlyOnceWith(result);
+  f.controller.close();
+  f.controller.result(result);
+  expect(f.view.result).toHaveBeenCalledOnce();
 });
 
 it("wires the configured view to focus the opener synchronously without closing PiP", () => {

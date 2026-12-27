@@ -19,9 +19,9 @@ iClicker questions open inside the class page, but you may be reading notes, a t
 - **Automatic monitoring.** While a supported iClicker class tab is open, iNoti starts monitoring by itself. There is no start button.
 - **Class-start alert.** When your instructor starts class, iClicker shows a "Your instructor started class." Join prompt on the course page. iNoti watches for that prompt and plays the selected sound and, if the notification window is open, shows a **Class started!** alert.
 - **Auto join class.** Turn on **Auto join class** in the popup and iNoti clicks the Join button once when the prompt appears. It is off by default.
-- **Sound alerts.** A short chime plays for each new question. Choose from six sounds, set the volume, preview the sound, and turn on **Repeat alert until answered** to replay the chime until you click **Answered**, the question ends, or you leave the class page.
-- **Optional notification window.** A small, always-on-top window shows when iNoti detected the question, an elapsed timer, and, during a question, **Go to Question** and **Answered** controls. It is optional: monitoring and sound keep working when it is closed.
-- **Question-ended notice.** When a question closes, the window shows the local end time and returns to waiting about two minutes later.
+- **Sound alerts.** A short chime plays for each new question. Choose from six sounds, set the volume, preview the sound, and turn on **Repeat alert until answered** to replay the chime until you click **Answered**, the question ends, or you leave the class page. The popup describes the option as "Repeat alert until you click Answered or the question ends".
+- **Optional notification window.** A small, always-on-top window shows when iNoti detected the question, an elapsed timer, and, during a question, **Go to Question** and **Answered** controls. **Answered** stops the alert sound and keeps the window on the question: it shows **Question still ongoing** with the elapsed timer until the question ends. It is optional: monitoring and sound keep working when it is closed.
+- **Question-ended notice and results.** When a question closes, the window shows the local end time. If the notification window is open and iClicker shows results for that question, the window also shows your answer, the correct answer when one is shown, and **Correct** or **Incorrect**. The window returns to waiting about two minutes later.
 - **Alert animation.** The alert gently pulses by default, with an option for a solid background. System reduced-motion settings are respected.
 
 ## Installation
@@ -36,7 +36,7 @@ iNoti requires desktop Chrome 123 or newer.
 1. Open `https://student.iclicker.com` and sign in. When your instructor starts class and the Join prompt appears, iNoti plays the selected sound and, if the notification window is open, shows **Class started!**. Join the class in iClicker as usual, or turn on **Auto join class** in the popup to click Join for you.
 2. When the class moves to a new question, iNoti plays the selected sound. If the notification window is open, it also shows the alert.
 3. To add the visual alert, click **Open notification window** in the on-page panel. Drag the panel by its top bar to move it anywhere in the tab. Close the window from its own title bar whenever you like; monitoring, the sound, and the panel continue.
-4. Answer questions in iClicker as usual. During an active alert, **Go to Question** focuses your iClicker tab without closing the window, and **Answered** returns the window to its waiting screen.
+4. Answer questions in iClicker as usual. During an active alert, **Go to Question** focuses your iClicker tab without closing the window. **Answered** stops the alert sound and shows that the question is still ongoing; when the question ends, the window shows your answer and the correct answer when iClicker shows them.
 5. Open the iNoti toolbar icon (or the Settings gear in the panel on Chrome 127+) to change your preferences.
 
 ## Settings
@@ -66,7 +66,7 @@ It does not request `tabs`, `scripting`, `webRequest`, or broad host access. See
 
 ## Privacy
 
-iNoti reads only iClicker URL/hash routes to recognize when a question starts, and checks only whether iClicker's class-start Join prompt element is visible. If you turn on **Auto join class**, it clicks that prompt's Join button once per class start. It never reads or stores question text, answer choices, your answers, grades, or unrelated browsing, and it never submits answers. Preferences stay local to your device and are not synced. The only external requests are the Google Fonts stylesheet and font used for interface icons; no iClicker data is sent. Full details are in [docs/PRIVACY.md](docs/PRIVACY.md).
+iNoti reads only iClicker URL/hash routes to recognize when a question starts, and checks only whether iClicker's class-start Join prompt element is visible. If you turn on **Auto join class**, it clicks that prompt's Join button once per class start. When a displayed question ends and the notification window is open, iNoti reads iClicker's question-result element locally to show your answer and the correct answer in that window; it does not store, log, or send that text. It never reads question text or answer choices, never stores your answers, grades, or unrelated browsing, and never submits answers. Preferences stay local to your device and are not synced. The only external requests are the Google Fonts stylesheet and font used for interface icons; no iClicker data is sent. Full details are in [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Known limitations
 
@@ -77,6 +77,7 @@ iNoti reads only iClicker URL/hash routes to recognize when a question starts, a
 - Opening the notification window during an already-active question does not replay the alert or sound.
 - Reloading the iClicker page resumes monitoring once the page loads; leaving the class or closing the tab stops it.
 - Memory Saver, frozen or discarded pages, reconnects, and sound while the iClicker tab is backgrounded or Chrome is minimized are not verified across every system.
+- Answer results depend on iClicker's current result markup and appear only when the notification window is open at the question end and iClicker shows a results element. If iClicker shows no correct answer, the window shows only your answer with "No correct answer shown." Result text is never stored or logged.
 - Not implemented: saving the panel position across reloads, quiz alerts, cross-tab deduplication, notification history/stacking, and session recovery. Repeat alerts stop when the question ends; without the notification window open, there is no Answered button, so use **Play sound** or **Repeat alert** off to silence them sooner.
 
 ## Contributing

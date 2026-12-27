@@ -1,4 +1,5 @@
 import { createBrandLogo } from "../shared/brand-logo";
+import { type QuestionResult } from "./answer-results";
 import pipStyles from "./pip-view.css?inline";
 
 // Inline styles need explicit HMR because they live in preview/PiP documents.
@@ -20,7 +21,9 @@ export interface PipView {
   idle(): void;
   session(detectedAt: number): void;
   question(detectedAt: number): void;
-  ended(endedAt: number): void;
+  answered(): void;
+  ended(endedAt: number, result?: QuestionResult): void;
+  result(result: QuestionResult): void;
 }
 
 export function createPipView(
@@ -87,7 +90,42 @@ export function createPipView(
   const detail = document.createElement("p");
   detail.className = "status-detail";
   detail.textContent = "Monitoring stays on for the next question.";
-  center.append(title, time, elapsed, detail);
+  // Answer results from the owner-supplied iClicker element: outcome label,
+  // your answer, the correct answer when shown, and a note when it is absent.
+  const resultPanel = document.createElement("div");
+  resultPanel.className = "result-panel";
+  resultPanel.hidden = true;
+  const outcome = document.createElement("div");
+  outcome.className = "result-outcome";
+  const outcomeText = document.createElement("span");
+  outcomeText.className = "result-outcome-text";
+  outcome.append(outcomeText);
+  const resultAnswers = document.createElement("div");
+  resultAnswers.className = "result-answers";
+  const yourAnswerRow = document.createElement("div");
+  yourAnswerRow.className = "result-answer";
+  const yourAnswerLabel = document.createElement("span");
+  yourAnswerLabel.className = "result-answer-label";
+  yourAnswerLabel.textContent = "Your Answer";
+  const yourAnswerValue = document.createElement("span");
+  yourAnswerValue.className = "result-answer-value";
+  yourAnswerRow.append(yourAnswerLabel, yourAnswerValue);
+  const correctAnswerRow = document.createElement("div");
+  correctAnswerRow.className = "result-answer result-answer-correct";
+  const correctAnswerLabel = document.createElement("span");
+  correctAnswerLabel.className = "result-answer-label";
+  correctAnswerLabel.textContent = "Correct Answer";
+  const correctAnswerValue = document.createElement("span");
+  correctAnswerValue.className = "result-answer-value";
+  correctAnswerRow.append(correctAnswerLabel, correctAnswerValue);
+  resultAnswers.append(yourAnswerRow, correctAnswerRow);
+  const resultNote = document.createElement("div");
+  resultNote.className = "result-note";
+  const resultNoteText = document.createElement("span");
+  resultNoteText.className = "result-note-text";
+  resultNote.append(resultNoteText);
+  resultPanel.append(outcome, resultAnswers, resultNote);
+  center.append(title, time, elapsed, detail, resultPanel);
   const goToQuestion = document.createElement("button");
   goToQuestion.type = "button";
   goToQuestion.className = "go-to-question";
@@ -121,9 +159,50 @@ export function createPipView(
   document.body.replaceChildren(main);
   const page = document.defaultView;
   let interval: number | undefined;
+  let endedScreen = false;
   const stopTimer = () => {
     if (interval !== undefined) page?.clearInterval(interval);
     interval = undefined;
+  };
+  const hideResult = () => {
+    resultPanel.hidden = true;
+    outcome.hidden = true;
+    outcomeText.textContent = "";
+    outcome.removeAttribute("data-outcome");
+    yourAnswerValue.textContent = "";
+    correctAnswerRow.hidden = true;
+    correctAnswerValue.textContent = "";
+    resultNote.hidden = true;
+    resultNoteText.textContent = "";
+  };
+  const showResult = (result: QuestionResult) => {
+    resultPanel.hidden = false;
+    yourAnswerValue.textContent = result.yourAnswer;
+    if (result.outcome === "unknown") {
+      outcome.hidden = true;
+      outcomeText.textContent = "";
+      outcome.removeAttribute("data-outcome");
+    } else {
+      outcome.hidden = false;
+      outcomeText.textContent =
+        result.outcome === "correct" ? "Correct" : "Incorrect";
+      outcome.setAttribute("data-outcome", result.outcome);
+    }
+    if (result.correctAnswer) {
+      correctAnswerRow.hidden = false;
+      correctAnswerValue.textContent = result.correctAnswer;
+    } else {
+      correctAnswerRow.hidden = true;
+      correctAnswerValue.textContent = "";
+    }
+    // Only the no-answer-key variant has neither an outcome label nor a
+    // correct answer; say so instead of leaving the result looking incomplete.
+    const noCorrectShown =
+      !result.correctAnswer && result.outcome === "unknown";
+    resultNote.hidden = !noCorrectShown;
+    resultNoteText.textContent = noCorrectShown
+      ? "No correct answer shown."
+      : "";
   };
   page?.addEventListener("pagehide", stopTimer, { once: true });
   return {
@@ -134,6 +213,8 @@ export function createPipView(
       goToQuestion.hidden = true;
       answered.hidden = true;
       stopTimer();
+      endedScreen = false;
+      hideResult();
       document.body.setAttribute("data-question-active", "false");
       title.hidden = false;
       titleText.textContent = "Waiting for a question";
@@ -151,6 +232,8 @@ export function createPipView(
       goToQuestion.hidden = true;
       answered.hidden = true;
       stopTimer();
+      endedScreen = false;
+      hideResult();
       titleText.textContent = "Class started!";
       document.body.setAttribute("data-question-active", "true");
       title.hidden = time.hidden = false;
@@ -167,6 +250,8 @@ export function createPipView(
       goToQuestion.hidden = false;
       answered.hidden = false;
       stopTimer();
+      endedScreen = false;
+      hideResult();
       titleText.textContent = "New iClicker question!";
       document.body.setAttribute("data-question-active", "true");
       title.hidden = time.hidden = elapsed.hidden = false;
@@ -189,21 +274,51 @@ export function createPipView(
       updateElapsed();
       interval = page?.setInterval(updateElapsed, 1000);
     },
-    ended(endedAt) {
+    answered() {
+      // The alert is acknowledged, so the pulse stops, but the question is
+      // still live: keep counting and say what happens next.
+      goToQuestion.hidden = true;
+      answered.hidden = true;
+      endedScreen = false;
+      hideResult();
+      document.body.setAttribute("data-question-active", "false");
+      titleText.textContent = "Question still ongoing";
+      badge.textContent = "Answered";
+      detail.hidden = false;
+      detail.textContent = "Results will show when the question ends.";
+      main.removeAttribute("aria-label");
+    },
+    ended(endedAt, result) {
       goToQuestion.hidden = true;
       answered.hidden = true;
       stopTimer();
+      endedScreen = true;
       document.body.setAttribute("data-question-active", "false");
       main.removeAttribute("aria-label");
       titleText.textContent = "Question ended";
       badge.textContent = "Monitoring";
-      detail.hidden = false;
-      detail.textContent = "Monitoring is on. Do not close the iClicker tab.";
       title.hidden = time.hidden = false;
       timeText.textContent = `Ended at ${new Date(endedAt).toLocaleTimeString()}`;
       time.setAttribute("aria-label", timeText.textContent);
       elapsed.hidden = true;
       elapsedText.textContent = "";
+      if (result) {
+        detail.hidden = true;
+        detail.textContent = "";
+        showResult(result);
+      } else {
+        hideResult();
+        detail.hidden = false;
+        detail.textContent = "Monitoring is on. Do not close the iClicker tab.";
+      }
+    },
+    result(result) {
+      // iClicker can render results after the end route change; only the ended
+      // screen shows them, so ignore a late read on any other screen.
+      if (!endedScreen) return;
+      detail.hidden = true;
+      detail.textContent = "";
+      showResult(result);
     },
   };
 }

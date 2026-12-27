@@ -1,6 +1,6 @@
 # iNoti Privacy Policy
 
-**Effective date:** December 26, 2026
+**Effective date:** December 27, 2026
 
 iNoti is a Chrome extension that alerts users when a new answerable iClicker question becomes active or when their instructor starts class. This Privacy Policy explains what information iNoti accesses, how that information is used, what is stored, and what is shared.
 
@@ -11,7 +11,8 @@ iNoti is designed to minimize data access.
 - iNoti only runs on `https://student.iclicker.com/*`.
 - iNoti processes supported iClicker URL/hash routes locally to determine whether a class is waiting, a question is active, or a question has ended.
 - iNoti checks only whether iClicker's class-start Join prompt element is currently visible, so it can alert when the instructor starts class. It does not read that prompt's text or other page content.
-- iNoti does not read or store question text, answer choices, submitted answers, grades, student identity, or unrelated browsing activity.
+- iNoti does not read question text, answer choices, grades, student identity, or unrelated browsing activity.
+- When a displayed question ends while the notification window is open, iNoti reads iClicker's question-result element locally to show your answer and the correct answer in that window. That text is transient and is never stored, logged, or sent.
 - iNoti does not submit answers. If the user turns on the optional **Auto join class** setting, iNoti clicks the Join button once when the class-start prompt becomes visible.
 - iNoti does not use analytics, advertising, tracking, or developer-operated data collection servers.
 - User preferences are stored locally on the user's device.
@@ -29,6 +30,10 @@ iNoti does not store a browsing history, query Chrome's history database, or mon
 ### Class-start prompt visibility
 
 To alert when the instructor starts class, iNoti watches the iClicker student page for the appearance of the class-start Join prompt element (its container, inner container, and Join button). It checks only that element's presence and visibility attributes and styles; it does not read or store the prompt text, student answers, or other page content. This check runs locally, sends only a generic "class started" event to the extension's own sound player, and is not logged with page content or identifiers. If the user turns on **Auto join class**, iNoti also clicks that same Join button once for an accepted prompt appearance. It clicks no other element and reads no prompt text.
+
+### Question result display
+
+When a displayed question ends while the notification window is open, iNoti reads only iClicker's question-result element (`.answers-container`), including your answer, the correct answer when shown, and the Correct or Incorrect label. It uses this text only to display the answer comparison on the ended screen of the notification window. The element is checked only after a displayed question ends and only while the window shows that ended screen; a temporary observer stops as soon as the result appears, a new question arrives, the window leaves the ended screen, or the page is left. Result text is not stored, logged, or sent to any other extension component or external server.
 
 ### Extension preferences
 
@@ -54,7 +59,7 @@ iNoti does not collect or store:
 - names, email addresses, student numbers, or other identity information;
 - passwords or authentication credentials;
 - question text or answer choices;
-- answers submitted by the user;
+- stored or transmitted answers submitted by the user (outside the transient result display described above);
 - grades or course results;
 - personal communications;
 - financial, health, or payment information;
@@ -73,7 +78,7 @@ The limited information processed by iNoti is used only to provide the extension
 2. detect a transition into a new answerable question;
 3. detect when iClicker's class-start Join prompt becomes visible, and click its Join button when **Auto join class** is enabled;
 4. play the user's selected notification sound at the saved volume, and repeat it while a question is unanswered when the user turns on **Repeat alert until answered**;
-5. update the optional visual notification window; and
+5. update the optional visual notification window, including showing your answer and the correct answer when a displayed question ends; and
 6. remember the user's local extension preferences.
 
 Information accessed for these purposes is not used for advertising, profiling, creditworthiness, lending, or any unrelated purpose.
@@ -88,7 +93,7 @@ iNoti's content script is limited to:
 
 `https://student.iclicker.com/*`
 
-This access allows iNoti to monitor supported iClicker class and question routes, check whether the class-start Join prompt is visible, and display its monitoring interface. iNoti does not request access to all websites.
+This access allows iNoti to monitor supported iClicker class and question routes, check whether the class-start Join prompt is visible, read the question-result element after a displayed question ends while the notification window is open, and display its monitoring interface. iNoti does not request access to all websites.
 
 ### `webNavigation`
 
@@ -144,7 +149,7 @@ iNoti does not download or execute remote JavaScript or WebAssembly. Executable 
 
 iNoti is designed to minimize the information it accesses and stores. It restricts site access to the iClicker Student origin and avoids broad permissions such as access to all websites.
 
-Logs are limited to normalized states, event names, boolean decisions, and safe failure categories. iNoti is designed not to log question content, answers, route payloads, or unnecessary student information.
+Logs are limited to normalized states, event names, boolean decisions, and safe failure categories. iNoti is designed not to log question content, answer text, route payloads, or unnecessary student information. Result logs carry only the outcome category and whether a correct answer was present.
 
 ## Chrome Web Store Limited Use
 

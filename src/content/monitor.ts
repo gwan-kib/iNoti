@@ -5,6 +5,7 @@ import {
   type Route,
 } from "./detector";
 import { clickJoinButton, isJoinBoxVisible } from "./session-detector";
+import { readQuestionResult } from "./answer-results";
 import { isNavigationChangedMessage } from "../shared/messages";
 import { watchAutoJoinPreference } from "../shared/auto-join-preference";
 import { logger } from "../shared/logging";
@@ -57,6 +58,9 @@ const controller = createPipController(
   documentPip(window),
   (next) => {
     pipStatus = next;
+    // Answer results belong to the ended screen only; stop looking as soon as
+    // the window leaves that screen or closes.
+    if (next.state !== "QUESTION_ENDED") stopResultWatch();
     control.render(panelStatus());
   },
   undefined,
@@ -86,6 +90,38 @@ const sessionAlerts = createSessionStartAlerts({
   requestSound: () => requestSessionStartSound(),
   showSession: (detectedAt) => controller.session(detectedAt),
 });
+
+// Answer results are read from the owner-supplied results element only after a
+// displayed question ends. They are shown transiently in the notification
+// window and are never stored, logged, or sent to another component.
+let resultObserver: MutationObserver | undefined;
+
+function stopResultWatch() {
+  resultObserver?.disconnect();
+  resultObserver = undefined;
+}
+
+function publishResult(): boolean {
+  const result = readQuestionResult(document);
+  if (!result) return false;
+  stopResultWatch();
+  controller.result(result);
+  return true;
+}
+
+function watchResult() {
+  stopResultWatch();
+  // iClicker renders results after the route change, so read once and then wait
+  // for the results element with an event-driven observer (no polling).
+  if (publishResult()) return;
+  if (typeof MutationObserver !== "function") return;
+  resultObserver = new MutationObserver(() => publishResult());
+  resultObserver.observe(document, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+  });
+}
 
 // The join prompt appears on the course overview route, which the question
 // route parser treats as UNSUPPORTED. Class-start watch therefore runs on any
@@ -183,9 +219,14 @@ function evaluateHash(hash: string, source: "hashchange" | "webNavigation") {
   previous = next;
   courseOverview = isCourseOverview(hash);
   syncControl();
-  if (accepted) alerts.accepted(Date.now());
-  else if (next.state === "WAITING" || next.state === "QUESTION_CLOSED")
+  if (accepted) {
+    stopResultWatch();
+    alerts.accepted(Date.now());
+  } else if (next.state === "WAITING" || next.state === "QUESTION_CLOSED") {
     alerts.ended(Date.now());
+    // Only an open window that just moved to the ended screen shows results.
+    if (pipStatus.state === "QUESTION_ENDED") watchResult();
+  }
   control.render(panelStatus());
 }
 
@@ -196,6 +237,7 @@ window.addEventListener("hashchange", (event) => {
 window.addEventListener("pagehide", () => {
   suspended = true;
   stopSessionWatch();
+  stopResultWatch();
   // Leaving or reloading the page ends any repeated alert sound.
   requestAlertStop();
   controller.close();
@@ -206,6 +248,7 @@ window.addEventListener("pageshow", () => {
   // monitoring resumes without reopening the window.
   if (!suspended) return;
   suspended = false;
+  stopResultWatch();
   previous = parseRoute(window.location.hash);
   courseOverview = isCourseOverview(window.location.hash);
   startSessionWatch();

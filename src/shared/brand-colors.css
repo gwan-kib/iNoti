@@ -28,4 +28,8 @@
   --inoti-popup-border: #e9dff7;
   --inoti-popup-icon-surface: #f0e7fc;
   --inoti-popup-switch-off: #cfcbdf;
+  --inoti-result-correct-surface: #d6f2df;
+  --inoti-result-correct-text: #1e6b3a;
+  --inoti-result-incorrect-surface: #fbdde3;
+  --inoti-result-incorrect-text: #9b1c36;
 }

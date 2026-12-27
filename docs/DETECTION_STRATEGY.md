@@ -69,6 +69,32 @@ If the popup's **Auto join class** setting (`autoJoinClass`, off by default) is 
 
 On the iClicker course overview (`#/course/<id>/overview`, matched by `isCourseOverview` in `src/content/detector.ts`), the on-page panel shows a short watching widget while the Join prompt is hidden: **No active session. iNoti is watching and will alert you.** It has no notification-window button. It hides while the Join prompt is visible and returns when the prompt hides. The widget is independent of the notification window and adds no new route state, observer, or data collection.
 
+## Question results (D021)
+
+The project owner supplied the iClicker result markup in three variants. No correct answer selected by the instructor:
+
+```html
+<div class="answers-container">
+  <div class="answer"> Your Answer <p> D </p></div>
+</div>
+```
+
+Incorrect:
+
+```html
+<div class="answers-container">
+  <div class="answer"> Your Answer <p> D </p>
+    <div class="answer-incorrect-label">Incorrect</div></div>
+  <div class="answer instructor-answer"> Correct Answer <p> C </p></div>
+</div>
+```
+
+Correct: the same as incorrect, with class `answer-correct-label` and the instructor answer text (for example `C, D`).
+
+`src/content/answer-results.ts` reads only `.answers-container` (the most recent one if an older container remains). The `.answer` row without `instructor-answer` supplies **Your Answer** from its `<p>`; `.answer.instructor-answer` supplies the optional **Correct Answer**; `.answer-correct-label` or `.answer-incorrect-label` supplies the outcome. It fails closed when the container or a non-empty Your Answer is absent, collapses whitespace, and bounds each answer to 32 characters. No other page text is read.
+
+Results are read only after a displayed question ends (the same active-to-`WAITING` or active-to-`QUESTION_CLOSED` transition that shows the ended screen) and only while an open notification window shows that ended screen. iClicker may render results after the route change, so `monitor.ts` reads once synchronously and then waits with a temporary `MutationObserver` limited to child lists, subtree, and character data. It never polls. The observer stops when the result is published, the next question arrives, the window leaves the ended screen or closes, or the page hides. The result is shown transiently in the window as your answer, the correct answer when present, and Correct/Incorrect; the no-answer-key variant shows "No correct answer shown." Answer text is never stored, logged, or sent in a message; diagnostics log only the outcome category and whether a correct answer was present. If the window is closed at the question end, no result is read.
+
 ## Boundaries
 
 Question detection is route-transition detection, not question identity. Manually navigating back into a poll from waiting/closed can alert again; an unchanged poll URL cannot reveal a new question. Initial active observation deliberately misses the already-open question to avoid refresh alerts.
@@ -77,4 +103,6 @@ Multiple tabs may each alert; there is no global deduplication, reconnect policy
 
 Class-start detection is DOM-based and depends on iClicker's current prompt markup; a site change can disable it without affecting question alerts. A prompt rendered during initial page boot after the observer starts can alert once on refresh.
 
-See [tests and manual verification](TESTING.md), [architecture](ARCHITECTURE.md), and D009/D012/D013/D019 in [decisions](DECISIONS.md).
+Question-result display is also DOM-based and depends on iClicker's current result markup. A site change can hide the answer comparison without affecting question alerts, end detection, or sound. The read needs the notification window open when the question ends, and the result appears only if iClicker renders the result element on that ended route.
+
+See [tests and manual verification](TESTING.md), [architecture](ARCHITECTURE.md), and D009/D012/D013/D019/D021 in [decisions](DECISIONS.md).

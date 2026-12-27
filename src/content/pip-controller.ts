@@ -2,6 +2,7 @@ import { logger, safeError } from "../shared/logging";
 import { pipDimensionsInPixels } from "../shared/pip-dimensions";
 import { type PipView } from "./pip-view";
 import { createConfiguredPipView } from "./configured-pip-view";
+import { type QuestionResult } from "./answer-results";
 
 export interface DocumentPip {
   requestWindow(options: { width: number; height: number }): Promise<Window>;
@@ -13,6 +14,7 @@ export type PipState =
   | "OPEN_IDLE"
   | "SESSION_ACTIVE"
   | "QUESTION_ACTIVE"
+  | "QUESTION_ANSWERED"
   | "QUESTION_ENDED";
 export interface PipStatus {
   state: PipState;
@@ -67,17 +69,17 @@ export function createPipController(
     log("notification window closed");
   };
   const answered = () => {
-    // Manual dismissal returns the window to idle while monitoring stays on; the
-    // next detected question remains eligible.
+    // The user acknowledged the alert. Keep the window on the live question so
+    // it can show that the question is still ongoing and then its results.
     if (!pip || !view || status.state !== "QUESTION_ACTIVE") return;
     if (pip.closed) {
       close();
       return;
     }
     clearIdleTimer();
-    view.idle();
-    update({ state: "OPEN_IDLE", opening: false });
-    log("PiP -> idle after answer");
+    view.answered();
+    update({ state: "QUESTION_ANSWERED", opening: false });
+    log("PiP -> question still ongoing");
     // Let the page stop any repeated alert sound for this question.
     onAnswered();
   };
@@ -194,16 +196,37 @@ export function createPipController(
       update({ state: "QUESTION_ACTIVE", opening: false });
       log("PiP -> question active");
     },
-    ended(endedAt: number) {
-      if (!pip || !view || status.state !== "QUESTION_ACTIVE") return;
+    ended(endedAt: number, result?: QuestionResult) {
+      // Both the alert and the answered "still ongoing" screen end here.
+      if (
+        !pip ||
+        !view ||
+        (status.state !== "QUESTION_ACTIVE" &&
+          status.state !== "QUESTION_ANSWERED")
+      )
+        return;
       if (pip.closed) {
         close();
         return;
       }
-      view.ended(endedAt);
+      if (result) view.ended(endedAt, result);
+      else view.ended(endedAt);
       update({ state: "QUESTION_ENDED", opening: false });
       log("PiP -> question ended");
       scheduleIdle("QUESTION_ENDED", "PiP -> idle after end timeout");
+    },
+    result(result: QuestionResult) {
+      // Results belong to the ended screen only; ignore late or stale reads.
+      if (!pip || !view || status.state !== "QUESTION_ENDED") return;
+      if (pip.closed) {
+        close();
+        return;
+      }
+      view.result(result);
+      log("PiP -> question result shown", {
+        outcome: result.outcome,
+        hasCorrect: Boolean(result.correctAnswer),
+      });
     },
   };
 }

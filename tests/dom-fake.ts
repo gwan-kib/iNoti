@@ -81,6 +81,18 @@ export class ElementFake extends EventTarget {
     }
     return undefined;
   }
+  querySelectorAll(selector: string): ElementFake[] {
+    const found: ElementFake[] = [];
+    const visit = (element: ElementFake) => {
+      for (const child of element.children) {
+        if (!child.isConnected) continue;
+        if (matchesSelector(child, selector)) found.push(child);
+        visit(child);
+      }
+    };
+    visit(this);
+    return found;
+  }
 }
 export class DocumentFake extends EventTarget {
   title = "";
@@ -95,5 +107,8 @@ export class DocumentFake extends EventTarget {
   }
   querySelector(selector: string): ElementFake | undefined {
     return this.body.querySelector(selector);
+  }
+  querySelectorAll(selector: string): ElementFake[] {
+    return this.body.querySelectorAll(selector);
   }
 }

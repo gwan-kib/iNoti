@@ -44,6 +44,41 @@ function addJoinBox(document: DocumentFake) {
   return box;
 }
 
+function answerValue(tag: string, className: string, text: string) {
+  const node = new ElementFake();
+  node.tagName = tag.toUpperCase();
+  node.className = className;
+  node.textContent = text;
+  return node;
+}
+
+// Owner-supplied iClicker result markup variants.
+function addAnswerResult(
+  document: DocumentFake,
+  kind: "correct" | "incorrect" | "none",
+) {
+  const container = answerValue("div", "answers-container", "");
+  const yourAnswer = answerValue("div", "answer", "");
+  yourAnswer.append(answerValue("p", "", " D "));
+  if (kind !== "none") {
+    yourAnswer.append(
+      answerValue(
+        "div",
+        kind === "correct" ? "answer-correct-label" : "answer-incorrect-label",
+        kind === "correct" ? "Correct" : "Incorrect",
+      ),
+    );
+  }
+  container.append(yourAnswer);
+  if (kind !== "none") {
+    const instructor = answerValue("div", "answer instructor-answer", "");
+    instructor.append(answerValue("p", "", kind === "correct" ? " C, D " : " C "));
+    container.append(instructor);
+  }
+  document.body.append(container);
+  return container;
+}
+
 async function start(
   hash: string,
   supported = true,
@@ -544,9 +579,71 @@ it("stops a repeated alert when the question is marked answered in the window", 
   await app.open();
   app.navigate(`${base}/poll`);
   app.sendMessage.mockClear();
-  const actions = app.pipDocument.body.children[0]!.children[1]!.children[4]!;
+  const actions = app.pipDocument.body.children[0]!.children[1]!.children[5]!;
   actions.children[1]!.dispatchEvent(new Event("click"));
   expect(app.sendMessage).toHaveBeenCalledExactlyOnceWith({
     type: "STOP_ALERT_SOUND",
   });
+});
+
+it("shows your answer and the correct answer when a question ends", async () => {
+  const log = vi.spyOn(console, "info").mockImplementation(() => {});
+  const app = await start(base);
+  await app.open();
+  app.navigate(`${base}/poll`);
+  app.navigate(closed);
+  const center = () => app.pipDocument.body.children[0]!.children[1]!;
+  const result = center().children[4]!;
+  expect(center().children[0]!.textContent).toBe("Question ended");
+  // iClicker renders results after the route change; the observer picks it up.
+  expect(result.hidden).toBe(true);
+  addAnswerResult(app.document, "correct");
+  app.mutation();
+  expect(result.hidden).toBe(false);
+  expect(result.children[0]!.textContent).toBe("Correct");
+  expect(result.children[0]!.attributes.get("data-outcome")).toBe("correct");
+  expect(result.children[1]!.children[0]!.textContent).toBe("Your AnswerD");
+  expect(result.children[1]!.children[1]!.textContent).toBe(
+    "Correct AnswerC, D",
+  );
+  // Answer text stays in the PiP window only; logs carry normalized booleans.
+  expect(JSON.stringify(log.mock.calls)).not.toContain("C, D");
+  expect(JSON.stringify(log.mock.calls)).not.toContain("Your Answer");
+});
+
+it("keeps the window on the question after Answered and shows results at the end", async () => {
+  const app = await start(base);
+  await app.open();
+  app.navigate(`${base}/poll`);
+  const center = () => app.pipDocument.body.children[0]!.children[1]!;
+  app.sendMessage.mockClear();
+  center().children[5]!.children[1]!.dispatchEvent(new Event("click"));
+  expect(center().children[0]!.textContent).toBe("Question still ongoing");
+  expect(app.active()).toBe(false);
+  expect(app.sendMessage).toHaveBeenCalledExactlyOnceWith({
+    type: "STOP_ALERT_SOUND",
+  });
+  addAnswerResult(app.document, "incorrect");
+  app.navigate(closed);
+  expect(center().children[0]!.textContent).toBe("Question ended");
+  const result = center().children[4]!;
+  expect(result.hidden).toBe(false);
+  expect(result.children[0]!.textContent).toBe("Incorrect");
+  expect(result.children[1]!.children[0]!.textContent).toBe("Your AnswerD");
+  expect(result.children[1]!.children[1]!.textContent).toBe(
+    "Correct AnswerC",
+  );
+});
+
+it("stops waiting for results when the next question arrives", async () => {
+  const app = await start(base);
+  await app.open();
+  app.navigate(`${base}/poll`);
+  app.navigate(closed);
+  app.navigate(`${base}/poll`);
+  addAnswerResult(app.document, "correct");
+  app.mutation();
+  const center = app.pipDocument.body.children[0]!.children[1]!;
+  expect(center.children[0]!.textContent).toBe("New iClicker question!");
+  expect(center.children[4]!.hidden).toBe(true);
 });

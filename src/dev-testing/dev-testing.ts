@@ -4,6 +4,7 @@ import {
   type PipStatus,
 } from "../content/pip-controller";
 import { createPipView } from "../content/pip-view";
+import { type QuestionResult } from "../content/answer-results";
 import {
   createMonitoringControl,
   type MonitoringPanelStatus,
@@ -47,6 +48,8 @@ function statusText(pip: PipStatus, supported: boolean) {
   if (pip.state === "OPEN_IDLE") return "PiP: open — idle";
   if (pip.state === "QUESTION_ENDED") return "PiP: open — question ended";
   if (pip.state === "QUESTION_ACTIVE") return "PiP: open — question active";
+  if (pip.state === "QUESTION_ANSWERED")
+    return "PiP: open — question still ongoing";
   if (pip.state === "SESSION_ACTIVE") return "PiP: open — class started";
   return "PiP: available — not open";
 }
@@ -66,8 +69,7 @@ function initDevTester() {
     previewDocument,
     () => window.focus(),
     () => {
-      preview.idle();
-      requestAlertStop();
+      preview.answered();
       controller.answered();
       appendLog("question answered");
     },
@@ -145,8 +147,10 @@ function initDevTester() {
         stopFollowingSize?.();
         stopFollowingSize = undefined;
       }
-      // Mirror controller-driven idle (including the ended-screen timeout) in the preview.
+      // Mirror controller-driven idle (including the ended-screen timeout) and
+      // the answered state in the preview.
       if (next.state === "OPEN_IDLE") preview.idle();
+      if (next.state === "QUESTION_ANSWERED") preview.answered();
       pipStatus = next;
       renderStatus();
       panelControl.render(panelState());
@@ -157,15 +161,9 @@ function initDevTester() {
       });
     },
     (pipDocument, onAnswered) => {
-      const view = createPipView(
-        pipDocument,
-        () => window.focus(),
-        () => {
-          preview.idle();
-          requestAlertStop();
-          onAnswered();
-        },
-      );
+      // The controller handles the answered state and sound stop; the preview
+      // mirrors it through the changed callback above.
+      const view = createPipView(pipDocument, () => window.focus(), onAnswered);
       pipView = view;
       applyPulse();
       if (pipDocument.defaultView) {
@@ -352,6 +350,31 @@ function initDevTester() {
     alerts.ended(Date.now());
     appendLog("simulated question ended");
   });
+
+  // Sample results use synthetic answers only; production reads the real
+  // owner-supplied iClicker results element on the page.
+  const sampleResults: [string, QuestionResult][] = [
+    [
+      "result-correct",
+      { yourAnswer: "D", correctAnswer: "C, D", outcome: "correct" },
+    ],
+    [
+      "result-incorrect",
+      { yourAnswer: "D", correctAnswer: "C", outcome: "incorrect" },
+    ],
+    ["result-none", { yourAnswer: "D", outcome: "unknown" }],
+  ];
+  for (const [id, result] of sampleResults) {
+    required<HTMLButtonElement>(id).addEventListener("click", () => {
+      alerts.ended(Date.now());
+      preview.result(result);
+      controller.result(result);
+      appendLog("simulated question result", {
+        outcome: result.outcome,
+        hasCorrect: Boolean(result.correctAnswer),
+      });
+    });
+  }
 
   required<HTMLButtonElement>("stop").addEventListener("click", () => {
     preview.idle();

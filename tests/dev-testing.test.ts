@@ -73,6 +73,9 @@ it("previews monitoring/window panel states and exercises the production questio
     "session",
     "ended",
     "stop",
+    "result-correct",
+    "result-incorrect",
+    "result-none",
     "clear-log",
     "panel-preview",
     "panel-unmonitored",
@@ -246,4 +249,29 @@ it("previews monitoring/window panel states and exercises the production questio
   sendMessage.mockClear();
   click("test-sound");
   expect(sendMessage).toHaveBeenCalledExactlyOnceWith({ type: "NEW_QUESTION_DETECTED" });
+
+  // Answered keeps the window on the live question in both views.
+  const pipCenter = pipDocument.body.children[0]!.children[1]!;
+  const previewCenter = preview.body.children[0]!.children[1]!;
+  click("question");
+  pipCenter.children[5]!.children[1]!.dispatchEvent(new Event("click"));
+  expect(pipCenter.children[0]!.textContent).toBe("Question still ongoing");
+  expect(previewCenter.children[0]!.textContent).toBe("Question still ongoing");
+
+  // Sample result buttons end the question and show the answer comparison.
+  click("result-correct");
+  expect(pipCenter.children[0]!.textContent).toBe("Question ended");
+  expect(pipCenter.children[4]!.hidden).toBe(false);
+  expect(pipCenter.children[4]!.children[0]!.textContent).toBe("Correct");
+  expect(pipCenter.children[4]!.children[1]!.children[1]!.textContent).toBe(
+    "Correct AnswerC, D",
+  );
+  expect(previewCenter.children[4]!.hidden).toBe(false);
+  click("question");
+  click("result-none");
+  expect(pipCenter.children[4]!.children[0]!.hidden).toBe(true);
+  expect(pipCenter.children[4]!.children[2]!.textContent).toBe(
+    "No correct answer shown.",
+  );
+  click("idle");
 });

@@ -172,11 +172,11 @@ Status: accepted and implemented at the owner's request. Active alerts expose Go
 
 Evidence: [Chrome Document PiP documentation](https://developer.chrome.com/docs/web-platform/document-picture-in-picture#focus_the_opener_window) documents opener focusing from Chrome 123. This supersedes the deferred click-focus scope and Chrome 116 minimum of D013.
 
-## D016: Manual answer returns PiP to idle
+## D016: Manual answer control on the active alert
 
-Status: accepted and implemented at the owner's request. Adds one control to the active alert only.
+Status: accepted and implemented at the owner's request. Adds one control to the active alert only. The "returns PiP to idle" behavior is superseded by D021; the button now keeps the window on the live question and shows that it is still ongoing.
 
-Choice: show Question Answered below Go to Question during an active question. The click calls `view.idle()` and moves the controller from MONITORING_QUESTION_ACTIVE to MONITORING_IDLE without stopping monitoring, closing PiP, or navigating. It is deliberately idle rather than ended so the next detected question stays eligible and the later route change to waiting/results does not synthesize an ended screen. Idle and ended screens hide the button, and the callback ignores the click unless a question is active and PiP is open.
+Choice (historical): show Question Answered below Go to Question during an active question. The click called `view.idle()` and moved the controller from MONITORING_QUESTION_ACTIVE to MONITORING_IDLE without stopping monitoring, closing PiP, or navigating. It was deliberately idle rather than ended so the next detected question stays eligible and the later route change to waiting/results did not synthesize an ended screen. Idle and ended screens hide the button, and the callback ignores the click unless a question is active and PiP is open.
 
 Consequences: the manual answer is local to the PiP session; it does not submit, grade, or otherwise interact with iClicker, and no answer content is read or sent. The worker, detection, permissions, and storage are unchanged. Layout and readability of the second button require the existing manual browser checks.
 
@@ -233,6 +233,24 @@ Evidence: synthetic detector, monitor lifecycle, controller/view, sound-request,
 **Why:** The offscreen document already owns audio playback, so repeating there keeps the worker free of long timers that Chrome may suspend, and needs no new permission. Content sends only generic event types; no page data crosses the boundary.
 
 **Consequences:** If the notification window is closed, repeat continues while the question stays active and stops when the question ends or the page is left. The panel is now 16rem by 12rem and shows a drag-handle icon in its brand row.
+
+## D021: Answered shows the ongoing question and ended screen shows answer results
+
+Status: accepted and implemented at the owner's explicit request. Supersedes D016's return-to-idle behavior. Narrows D009's no-DOM-observation rule for one owner-supplied results element, read only after a displayed question ends; route question detection and D012 navigation filtering are unchanged.
+
+Context: the owner asked to change the popup repeat-alert description to "Repeat alert until you click Answered or the question ends". The owner also asked that, after clicking **Answered**, the notification window show whether the question is still ongoing or when it ends, and that the ended screen show your answer versus the correct answer using the owner-supplied iClicker result markup in three variants: no correct answer selected by the instructor, incorrect, and correct.
+
+Choice: the popup repeat-alert description now reads "Repeat alert until you click Answered or the question ends". In the PiP controller, **Answered** moves from `QUESTION_ACTIVE` to a new `QUESTION_ANSWERED` state instead of idle. It still stops any repeated alert sound and the pulse, hides the action buttons, and keeps the elapsed timer running while the view shows **Question still ongoing** with "Results will show when the question ends." When the route transitions to `WAITING` or `QUESTION_CLOSED`, both `QUESTION_ACTIVE` and `QUESTION_ANSWERED` move to `QUESTION_ENDED` with the local end time, so the window shows if/when the question ended, then returns to idle after the existing two-minute timeout.
+
+Results: `src/content/answer-results.ts` reads only the owner-supplied `.answers-container` element. The `.answer` row without `instructor-answer` gives **Your Answer** from its `<p>`, `.answer.instructor-answer` gives the optional **Correct Answer**, and `.answer-correct-label` / `.answer-incorrect-label` give **Correct** or **Incorrect**. It fails closed when the container or your answer text is missing, normalizes whitespace, bounds each answer to 32 characters, and prefers the most recent container. `src/content/monitor.ts` reads it only after a displayed question ends while the notification window is open and has reached `QUESTION_ENDED`. Because iClicker may render results after the route change, it reads once synchronously and then waits with a temporary `MutationObserver` restricted to `childList`, `subtree`, and `characterData`; there is no polling. The observer stops when the result is published, the next question arrives, the window leaves the ended screen or closes, or the page hides. The view shows the outcome badge, your answer, the correct answer when present, and "No correct answer shown." for the no-answer-key variant; late results are ignored on any screen other than the ended screen.
+
+Privacy: answer text is transient local content shown only in the PiP window. It is never stored, never logged, and never placed in a message; logs carry only the outcome category and whether a correct answer was present. The worker, permissions, and local preferences are unchanged.
+
+Alternatives: polling the page for results (rejected — the observer is event-driven); reading results for every route or while the window is closed (rejected — no display need and more page reading); storing answers for history (rejected — privacy and out of scope); parsing the whole page or adding selectors beyond the owner-supplied element (rejected).
+
+Consequences: the result display depends on iClicker's current result markup, so a site change can hide it without affecting alerts, sound, or end detection. If the notification window is closed when the question ends, no result is read or shown. If iClicker never renders the result element on the ended route, the existing Question ended screen remains. The Answered "still ongoing" screen stays open until the question ends, the window closes, or the page leaves the class; the view's compact height may need visual checking with the result rows.
+
+Evidence: synthetic reader, view, controller, monitor integration, and dev-tester tests. Live iClicker result markup timing and visual fit remain manual browser checks.
 
 ## Decisions still required
 
