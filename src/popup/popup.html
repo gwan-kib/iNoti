@@ -7,7 +7,7 @@
     <title>iNoti</title>
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=blur_circular,volume_up,music_note,login,repeat,expand_more,play_arrow,open_in_new&display=block"
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=blur_circular,volume_up,music_note,login,repeat,expand_more,play_arrow,open_in_new,shuffle&display=block"
       referrerpolicy="no-referrer"
     />
     <link rel="stylesheet" href="./popup.css" />
@@ -134,6 +134,22 @@
             type="checkbox"
             disabled
             aria-describedby="auto-join-description"
+          />
+        </div>
+        <div class="setting-card">
+          <span class="setting-icon" aria-hidden="true"><span class="material-symbols-rounded">shuffle</span></span>
+          <div class="setting-copy">
+            <label class="toggle-label" for="random-answer"><span>Random answer</span></label>
+            <p id="random-answer-description" class="setting-description">
+              <span>Select a random option when a new question appears</span>
+            </p>
+          </div>
+          <input
+            class="setting-checkbox"
+            id="random-answer"
+            type="checkbox"
+            disabled
+            aria-describedby="random-answer-description"
           />
         </div>
         <div class="setting-card sound-choice">

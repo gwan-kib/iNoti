@@ -8,6 +8,8 @@ import { clickJoinButton, isJoinBoxVisible } from "./session-detector";
 import { readQuestionResult } from "./answer-results";
 import { isNavigationChangedMessage } from "../shared/messages";
 import { watchAutoJoinPreference } from "../shared/auto-join-preference";
+import { watchRandomAnswerPreference } from "../shared/random-answer-preference";
+import { clickRandomAnswer } from "./question-answer";
 import { logger } from "../shared/logging";
 import {
   createPipController,
@@ -123,6 +125,64 @@ function watchResult() {
   });
 }
 
+// Random answer is opt-in and runs only for a newly accepted question, not for
+// the baseline route or a question that was already active. It works with the
+// notification window closed, like monitoring and auto join.
+let answerObserver: MutationObserver | undefined;
+let randomAnswer = false;
+
+function stopRandomAnswerWatch() {
+  answerObserver?.disconnect();
+  answerObserver = undefined;
+}
+
+function tryRandomAnswer(): boolean {
+  if (!randomAnswer) {
+    stopRandomAnswerWatch();
+    return false;
+  }
+  if (!clickRandomAnswer(document)) return false;
+  stopRandomAnswerWatch();
+  // Log only the click decision; the chosen option is never logged or stored.
+  log("random answer selected", { clicked: true });
+  return true;
+}
+
+function watchRandomAnswer() {
+  stopRandomAnswerWatch();
+  if (!randomAnswer) return;
+  // iClicker may render the answer buttons after the route change, so try once
+  // and then wait with an event-driven observer (no polling). One click per
+  // accepted question; once clicked the observer stops.
+  if (tryRandomAnswer()) return;
+  if (typeof MutationObserver !== "function") return;
+  answerObserver = new MutationObserver(() => {
+    if (!answerObserver) return;
+    tryRandomAnswer();
+  });
+  answerObserver.observe(document, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: [
+      "class",
+      "aria-pressed",
+      "aria-disabled",
+      "disabled",
+      "hidden",
+    ],
+  });
+}
+
+// Popup preference; off unless the user opted in to random answers. Turning it
+// off cancels a pending choice for the current question; turning it on applies
+// from the next accepted question.
+watchRandomAnswerPreference((enabled) => {
+  randomAnswer = enabled;
+  log("random answer preference", { enabled });
+  if (!enabled) stopRandomAnswerWatch();
+});
+
 // The join prompt appears on the course overview route, which the question
 // route parser treats as UNSUPPORTED. Class-start watch therefore runs on any
 // live iClicker page and is independent of route state and the PiP window.
@@ -214,6 +274,7 @@ function evaluateHash(hash: string, source: "hashchange" | "webNavigation") {
     // Leaving the class/session ends the old session and closes its window; a
     // supported replacement session stays monitored without a new user action.
     requestAlertStop();
+    stopRandomAnswerWatch();
     controller.close();
   }
   previous = next;
@@ -222,7 +283,9 @@ function evaluateHash(hash: string, source: "hashchange" | "webNavigation") {
   if (accepted) {
     stopResultWatch();
     alerts.accepted(Date.now());
+    watchRandomAnswer();
   } else if (next.state === "WAITING" || next.state === "QUESTION_CLOSED") {
+    stopRandomAnswerWatch();
     alerts.ended(Date.now());
     // Only an open window that just moved to the ended screen shows results.
     if (pipStatus.state === "QUESTION_ENDED") watchResult();
@@ -238,6 +301,7 @@ window.addEventListener("pagehide", () => {
   suspended = true;
   stopSessionWatch();
   stopResultWatch();
+  stopRandomAnswerWatch();
   // Leaving or reloading the page ends any repeated alert sound.
   requestAlertStop();
   controller.close();
@@ -249,6 +313,7 @@ window.addEventListener("pageshow", () => {
   if (!suspended) return;
   suspended = false;
   stopResultWatch();
+  stopRandomAnswerWatch();
   previous = parseRoute(window.location.hash);
   courseOverview = isCourseOverview(window.location.hash);
   startSessionWatch();

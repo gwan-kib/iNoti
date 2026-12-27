@@ -252,6 +252,24 @@ Consequences: the result display depends on iClicker's current result markup, so
 
 Evidence: synthetic reader, view, controller, monitor integration, and dev-tester tests. Live iClicker result markup timing and visual fit remain manual browser checks.
 
+## D022: Preferred random answer click for a new question
+
+Status: accepted and implemented at the owner's explicit request. Narrows D009's no-DOM-observation rule and the earlier "never submit answers" privacy rule for one owner-supplied answer-control element, and only when the user turns the setting on. Route question detection, class-start detection, and D012 navigation filtering are unchanged.
+
+Context: the owner asked for a popup option that randomly selects an answer option each time a question appears, and supplied the iClicker markup. While a question accepts an answer, `.question-answer-container` contains `.answer-controls-container.multiple-choice-buttons` with `#multiple-choice-a` through `#multiple-choice-e` buttons (`class="btn"`, `aria-pressed="false"`, `aria-disabled="false"`). After an answer, the status text reads `Answer Received` and the chosen button gains `btn-selected` and `aria-pressed="true"`.
+
+Choice: add a **Random answer** popup setting, stored locally as `randomAnswer` and off by default. `src/shared/random-answer-preference.ts` reads it and follows live `chrome.storage.local` changes with the same live-wins-over-stale-read policy as the pulse preference. `src/content/question-answer.ts` checks only the owner-supplied container and the five known choice buttons. It reads no question text, choice text, or status text. It treats any button with `aria-pressed="true"` or `btn-selected` as already answered and fails closed. It skips missing, disabled, `aria-disabled="true"`, hidden, and non-visible buttons, then clicks one available choice chosen by `Math.random()` (injectable for tests).
+
+Timing and scope: `src/content/monitor.ts` starts the watch only at the single accepted new-question transition (`isNewPoll`), so a question already active at page load is never clicked. It tries once synchronously, then waits for late-rendered buttons with a temporary event-driven `MutationObserver` on child lists, subtree, and the `class`, `aria-pressed`, `aria-disabled`, `disabled`, and `hidden` attributes; there is no polling. The observer stops after one click, when the setting turns off, on the next accepted question, when the question ends, when the class is left or an unsupported route appears, and on `pagehide`. Turning the setting on does not click a question that already started; it applies from the next accepted question. Turning it off cancels a pending wait. The feature works with the notification window closed and is independent of PiP.
+
+Privacy: no question or choice text is read, the chosen option is never logged, stored, or sent in a message, and no new permission is added. Diagnostics log only the boolean click decision. The setting is one more local boolean preference.
+
+Alternatives: watching all DOM mutations for answer buttons continuously (rejected — the watch is scoped to one accepted question); polling for buttons (rejected — the observer is event-driven); selecting multiple or multi-select answers (rejected — the owner markup shows single selection with an `Answer Received` state); reading status text to detect answered state (rejected — button attributes are enough and need no text reading); logging the chosen option (rejected — privacy).
+
+Consequences: the feature depends on iClicker's current answer-button markup, so a site change can disable random answer without affecting alerts, sound, or end detection. A scripted `.click()` may or may not be accepted by iClicker as a submitted answer; this has not been verified in a live class. If iClicker renders a fresh unanswered answer container from a previous question before the new question, the watcher could click it, so live timing needs manual verification. iNoti still does not submit answers unless the user turns this setting on.
+
+Evidence: synthetic detector, preference, popup binding, and monitor lifecycle tests. Live iClicker button timing, whether iClicker records the selected answer, and browser behavior remain manual browser checks.
+
 ## Decisions still required
 
 - Per-question identity, cross-tab duplicate handling, and any future fingerprint policy.

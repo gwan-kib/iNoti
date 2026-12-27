@@ -95,6 +95,31 @@ Correct: the same as incorrect, with class `answer-correct-label` and the instru
 
 Results are read only after a displayed question ends (the same active-to-`WAITING` or active-to-`QUESTION_CLOSED` transition that shows the ended screen) and only while an open notification window shows that ended screen. iClicker may render results after the route change, so `monitor.ts` reads once synchronously and then waits with a temporary `MutationObserver` limited to child lists, subtree, and character data. It never polls. The observer stops when the result is published, the next question arrives, the window leaves the ended screen or closes, or the page hides. The result is shown transiently in the window as your answer, the correct answer when present, and Correct/Incorrect; the no-answer-key variant shows "No correct answer shown." Answer text is never stored, logged, or sent in a message; diagnostics log only the outcome category and whether a correct answer was present. If the window is closed at the question end, no result is read.
 
+## Random answer selection (D022)
+
+The project owner supplied the iClicker answer markup. While a question accepts an answer:
+
+```html
+<div class="question-answer-container">
+  <div class="polling-status-label">
+    <div id="status-text-container-id" class="status-text-container"> Answer </div>
+  </div>
+  <div class="answer-controls-container multiple-choice-buttons">
+    <button id="multiple-choice-a" class="btn" aria-pressed="false" aria-disabled="false"> A </button>
+    <button id="multiple-choice-b" class="btn" aria-pressed="false" aria-disabled="false"> B </button>
+    <button id="multiple-choice-c" class="btn" aria-pressed="false" aria-disabled="false"> C </button>
+    <button id="multiple-choice-d" class="btn" aria-pressed="false" aria-disabled="false"> D </button>
+    <button id="multiple-choice-e" class="btn" aria-pressed="false" aria-disabled="false"> E </button>
+  </div>
+</div>
+```
+
+After an answer, the status reads `Answer Received` and the chosen button gains `btn-selected` and `aria-pressed="true"`.
+
+`src/content/question-answer.ts` checks only `.question-answer-container`, `.answer-controls-container.multiple-choice-buttons`, and `#multiple-choice-a` through `#multiple-choice-e`. It reads no question text, choice text, or status text. It treats any button with `aria-pressed="true"` or `btn-selected` as an already-answered question and fails closed. It skips disabled, `aria-disabled="true"`, `hidden`, and non-visible buttons, then clicks one available button chosen at random.
+
+Random answer is off by default. The popup stores `randomAnswer` in `chrome.storage.local`. `src/content/monitor.ts` follows live changes and starts a watch only at the single accepted new-question transition (same-class waiting/closed to active). It tries once synchronously and then waits with a temporary event-driven `MutationObserver` restricted to child lists, subtree, and the `class`, `aria-pressed`, `aria-disabled`, `disabled`, and `hidden` attributes; there is no polling. The observer stops after one click, when the preference turns off, when the next question arrives, when the question ends, when the class is left or an unsupported route is shown, or on `pagehide`. It never clicks an already-active question at page load, a question that was already answered, or a question that started before the setting was turned on. It works with the notification window closed. Diagnostics log only the boolean click decision; the chosen option is never logged, stored, or sent.
+
 ## Boundaries
 
 Question detection is route-transition detection, not question identity. Manually navigating back into a poll from waiting/closed can alert again; an unchanged poll URL cannot reveal a new question. Initial active observation deliberately misses the already-open question to avoid refresh alerts.
@@ -105,4 +130,6 @@ Class-start detection is DOM-based and depends on iClicker's current prompt mark
 
 Question-result display is also DOM-based and depends on iClicker's current result markup. A site change can hide the answer comparison without affecting question alerts, end detection, or sound. The read needs the notification window open when the question ends, and the result appears only if iClicker renders the result element on that ended route.
 
-See [tests and manual verification](TESTING.md), [architecture](ARCHITECTURE.md), and D009/D012/D013/D019/D021 in [decisions](DECISIONS.md).
+Random answer selection is DOM-based and depends on iClicker's current multiple-choice button markup. A site change can disable random answer without affecting question alerts, class-start alerts, sound, or end detection. Whether iClicker accepts a scripted click as a submitted answer is not verified.
+
+See [tests and manual verification](TESTING.md), [architecture](ARCHITECTURE.md), and D009/D012/D013/D019/D021/D022 in [decisions](DECISIONS.md).

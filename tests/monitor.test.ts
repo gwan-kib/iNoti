@@ -84,6 +84,7 @@ async function start(
   supported = true,
   beforeLoad?: (document: DocumentFake) => void,
   autoJoin = false,
+  randomAnswer = false,
 ) {
   vi.resetModules();
   observers = [];
@@ -102,10 +103,16 @@ async function start(
   const addListener = vi.fn();
   const sendMessage = vi.fn().mockResolvedValue(undefined);
   const storageListeners: ((changes: Record<string, unknown>, area: string) => void)[] = [];
-  const storageGet = vi.fn().mockResolvedValue({ autoJoinClass: autoJoin });
+  const storageGet = vi
+    .fn()
+    .mockResolvedValue({ autoJoinClass: autoJoin, randomAnswer });
   const setAutoJoin = (value: boolean) => {
     for (const listener of storageListeners)
       listener({ autoJoinClass: { newValue: value } }, "local");
+  };
+  const setRandomAnswer = (value: boolean) => {
+    for (const listener of storageListeners)
+      listener({ randomAnswer: { newValue: value } }, "local");
   };
   vi.stubGlobal("getComputedStyle", () => ({ fontSize: "16px" }));
   vi.stubGlobal("document", document);
@@ -167,7 +174,41 @@ async function start(
     page,
     document,
     setAutoJoin,
+    setRandomAnswer,
   };
+}
+
+// Owner-supplied iClicker answer markup: .question-answer-container with
+// .answer-controls-container.multiple-choice-buttons and A-E choice buttons.
+function addAnswerChoices(
+  document: DocumentFake,
+  options: { selected?: string; disabled?: string } = {},
+) {
+  const question = new ElementFake();
+  question.tagName = "DIV";
+  question.className = "question-answer-container";
+  const controls = new ElementFake();
+  controls.tagName = "DIV";
+  controls.className = "answer-controls-container multiple-choice-buttons";
+  const buttons = new Map<string, ElementFake>();
+  for (const letter of ["a", "b", "c", "d", "e"]) {
+    const button = new ElementFake();
+    button.tagName = "BUTTON";
+    button.id = `multiple-choice-${letter}`;
+    button.className =
+      options.selected === letter ? "btn btn-selected" : "btn";
+    button.setAttribute(
+      "aria-pressed",
+      options.selected === letter ? "true" : "false",
+    );
+    button.setAttribute("aria-disabled", "false");
+    if (options.disabled === letter) button.disabled = true;
+    controls.append(button);
+    buttons.set(letter, button);
+  }
+  question.append(controls);
+  document.body.append(question);
+  return buttons;
 }
 
 // Sound requests other than the alert stop, so repeat-stop messages do not skew
@@ -646,4 +687,166 @@ it("stops waiting for results when the next question arrives", async () => {
   const center = app.pipDocument.body.children[0]!.children[1]!;
   expect(center.children[0]!.textContent).toBe("New iClicker question!");
   expect(center.children[4]!.hidden).toBe(true);
+});
+
+it("does not click an answer choice when random answer is off", async () => {
+  const app = await start(base);
+  app.navigate(`${base}/poll`);
+  const buttons = addAnswerChoices(app.document);
+  const spies = [...buttons.values()].map((button) =>
+    vi.spyOn(button, "click"),
+  );
+  app.mutation();
+  for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+});
+
+it("clicks one random choice once per accepted question with the window closed", async () => {
+  const log = vi.spyOn(console, "info").mockImplementation(() => {});
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
+  const app = await start(base, true, undefined, false, true);
+  await Promise.resolve();
+  app.navigate(`${base}/poll`);
+  const buttons = addAnswerChoices(app.document);
+  const spies = new Map(
+    [...buttons].map(([letter, button]) => [
+      letter,
+      vi.spyOn(button, "click"),
+    ]),
+  );
+  app.mutation();
+  expect(spies.get("c")).toHaveBeenCalledOnce();
+  for (const [letter, spy] of spies)
+    if (letter !== "c") expect(spy).not.toHaveBeenCalled();
+  // Repeated mutations never click the same question twice.
+  app.mutation();
+  expect(spies.get("c")).toHaveBeenCalledOnce();
+  expect(app.requestWindow).not.toHaveBeenCalled();
+  expect(app.sendMessage).toHaveBeenCalledExactlyOnceWith({
+    type: "NEW_QUESTION_DETECTED",
+  });
+  // The chosen option or its element id never reaches logs or messages.
+  expect(JSON.stringify(log.mock.calls)).not.toMatch(/multiple-choice/);
+  expect(JSON.stringify(app.sendMessage.mock.calls)).not.toMatch(
+    /multiple-choice/,
+  );
+  // A later accepted question gets one fresh click on its own markup.
+  app.document.querySelector(".question-answer-container")?.remove();
+  app.navigate(base);
+  app.navigate(`${base}/poll`);
+  const next = addAnswerChoices(app.document);
+  const nextClick = vi.spyOn(next.get("c")!, "click");
+  app.mutation();
+  expect(nextClick).toHaveBeenCalledOnce();
+  expect(spies.get("c")).toHaveBeenCalledOnce();
+});
+
+it("waits for fresh choices and skips an already-answered question", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(0);
+  const app = await start(base, true, undefined, false, true);
+  await Promise.resolve();
+  app.navigate(`${base}/poll`);
+  const old = addAnswerChoices(app.document, { selected: "d" });
+  const oldSpies = [...old.values()].map((button) =>
+    vi.spyOn(button, "click"),
+  );
+  app.mutation();
+  for (const spy of oldSpies) expect(spy).not.toHaveBeenCalled();
+  app.document.querySelector(".question-answer-container")?.remove();
+  const fresh = addAnswerChoices(app.document, { disabled: "a" });
+  const freshSpies = new Map(
+    [...fresh].map(([letter, button]) => [
+      letter,
+      vi.spyOn(button, "click"),
+    ]),
+  );
+  app.mutation();
+  expect(freshSpies.get("b")).toHaveBeenCalledOnce();
+  expect(freshSpies.get("a")).not.toHaveBeenCalled();
+});
+
+it("applies a live random-answer toggle from the next question and can cancel a pending choice", async () => {
+  const app = await start(base);
+  await Promise.resolve();
+  app.navigate(`${base}/poll`);
+  const before = addAnswerChoices(app.document);
+  const beforeSpies = [...before.values()].map((button) =>
+    vi.spyOn(button, "click"),
+  );
+  app.mutation();
+  for (const spy of beforeSpies) expect(spy).not.toHaveBeenCalled();
+  app.setRandomAnswer(true);
+  app.mutation();
+  for (const spy of beforeSpies) expect(spy).not.toHaveBeenCalled();
+  app.document.querySelector(".question-answer-container")?.remove();
+  app.navigate(base);
+  app.navigate(`${base}/poll`);
+  const fresh = addAnswerChoices(app.document);
+  const freshSpies = [...fresh.values()].map((button) =>
+    vi.spyOn(button, "click"),
+  );
+  app.mutation();
+  expect(
+    freshSpies.reduce((count, spy) => count + spy.mock.calls.length, 0),
+  ).toBe(1);
+  // Turning it off while waiting cancels the pending click for this question.
+  app.document.querySelector(".question-answer-container")?.remove();
+  app.navigate(base);
+  app.navigate(`${base}/poll`);
+  app.setRandomAnswer(false);
+  const cancelled = addAnswerChoices(app.document);
+  const cancelledSpies = [...cancelled.values()].map((button) =>
+    vi.spyOn(button, "click"),
+  );
+  app.mutation();
+  for (const spy of cancelledSpies) expect(spy).not.toHaveBeenCalled();
+});
+
+it("does not click an answer for a question that was already active at page load", async () => {
+  const app = await start(
+    `${base}/poll`,
+    true,
+    (document) => {
+      addAnswerChoices(document);
+    },
+    false,
+    true,
+  );
+  await Promise.resolve();
+  const spies = app.document
+    .querySelectorAll("button")
+    .map((button) => vi.spyOn(button, "click"));
+  app.mutation();
+  for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+});
+
+it("stops a pending random answer when the question ends, the class is left, or the page hides", async () => {
+  const ended = await start(base, true, undefined, false, true);
+  await Promise.resolve();
+  ended.navigate(`${base}/poll`);
+  ended.navigate(closed);
+  const afterEnd = [...addAnswerChoices(ended.document).values()].map((button) =>
+    vi.spyOn(button, "click"),
+  );
+  ended.mutation();
+  for (const spy of afterEnd) expect(spy).not.toHaveBeenCalled();
+
+  const left = await start(base, true, undefined, false, true);
+  await Promise.resolve();
+  left.navigate(`${base}/poll`);
+  left.navigate("");
+  const afterLeave = [...addAnswerChoices(left.document).values()].map(
+    (button) => vi.spyOn(button, "click"),
+  );
+  left.mutation();
+  for (const spy of afterLeave) expect(spy).not.toHaveBeenCalled();
+
+  const hidden = await start(base, true, undefined, false, true);
+  await Promise.resolve();
+  hidden.navigate(`${base}/poll`);
+  hidden.page.dispatchEvent(new Event("pagehide"));
+  const afterHide = [...addAnswerChoices(hidden.document).values()].map(
+    (button) => vi.spyOn(button, "click"),
+  );
+  hidden.mutation();
+  for (const spy of afterHide) expect(spy).not.toHaveBeenCalled();
 });

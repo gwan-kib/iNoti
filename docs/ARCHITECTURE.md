@@ -22,6 +22,7 @@ iNoti/
 │   │   ├── monitor.ts                 # page-owned baseline, evaluation, acceptance
 │   │   ├── session-detector.ts        # owner-supplied join prompt visibility check
 │   │   ├── answer-results.ts          # owner-supplied question-result element reader
+│   │   ├── question-answer.ts         # owner-supplied answer-choice detector and random click
 │   │   ├── pip-controller.ts          # optional Document PiP lifecycle and state
 │   │   ├── pip-view.ts                # shared idle/alert/ended DOM view
 │   │   ├── pip-view.css               # PiP document styles
@@ -44,6 +45,7 @@ iNoti/
 │       ├── alert-preference.ts        # pulse preference storage boundary
 │       ├── sound-preference.ts        # sound on/off + selected id
 │       ├── auto-join-preference.ts    # auto-join on/off preference
+│       ├── random-answer-preference.ts # random-answer on/off preference
 │       ├── sounds.ts                  # the only source of sound ids/paths
 │       ├── sound-request.ts           # content/tester -> worker sound request
 │       ├── settings-request.ts        # content -> worker OPEN_SETTINGS request
@@ -81,6 +83,7 @@ The optional `dev-testing/` folder at the repository root holds local, Git-ignor
 | `src/content/monitor.ts`              | Per-page route baseline, shared `hashchange`/message evaluation, monitoring lifecycle, single new-question and class-start acceptance points, join-prompt observer, panel and controller wiring. |
 | `src/content/session-detector.ts`     | Visibility check and Join-button click helper for the owner-supplied class-start Join prompt; no text reading. |
 | `src/content/answer-results.ts`       | Reader for the owner-supplied iClicker question-result element (`.answers-container`); returns your answer, optional correct answer, and outcome, bounded and trimmed, or `undefined` when absent. Used only for the open ended screen and never stored, logged, or sent. |
+| `src/content/question-answer.ts`      | Checks the owner-supplied multiple-choice answer controls (`#multiple-choice-a` to `#multiple-choice-e`) and clicks one available choice chosen at random. Fails closed when the markup is absent or already answered; reads no question or choice text. |
 | `src/content/monitoring-control.ts`   | Namespaced 16rem × 12rem panel in a closed shadow root; reports monitoring and window state; opens/closes the window and can be dragged by its brand row (marked with a drag-handle icon), clamped to the viewport (position not persisted).                                             |
 | `src/content/pip-controller.ts`       | Optional-window API detection, user-gesture request, pending-open guard, window reference, presentation state, close and cleanup. Never decides monitoring.            |
 | `src/content/pip-view.ts`, `pip-view.css`, `configured-pip-view.ts` | Generic idle/alert/ended DOM and local time rendering; `configured-pip-view.ts` adds opener-owned callbacks for Go to Question and Answered. Stylesheet is injected into the dynamic PiP document. |
@@ -90,12 +93,13 @@ The optional `dev-testing/` folder at the repository root holds local, Git-ignor
 | `src/shared/sounds.ts`                | Central sound registry; the only source of sound file paths and ids, plus the 5-second repeat interval.                                                                 |
 | `src/shared/sound-preference.ts`      | Local `soundEnabled`/`selectedSoundId`/`soundVolume`/`repeatAlert` schema and lenient fallback.                                                                         |
 | `src/shared/auto-join-preference.ts`  | Local `autoJoinClass` boolean, off by default, with live storage updates for the content script.                                                                        |
+| `src/shared/random-answer-preference.ts` | Local `randomAnswer` boolean, off by default, with live storage updates for the content script.                                                                      |
 | `src/shared/sound-request.ts`         | Content/tester → worker sound request and alert-stop request; sends no path or user data.                                                                               |
 | `src/shared/settings-request.ts`      | Content → worker `OPEN_SETTINGS` request.                                                                                                                               |
 | `src/shared/logging.ts`               | Privacy-safe content/worker/pip/offscreen diagnostics.                                                                                                                  |
 | `src/background/service-worker.ts`    | Filtered navigation forwarding plus sound delivery through the offscreen document. Owns enabled/volume/repeat decisions, forwards alert stops, and stops repeats when sound or repeat is turned off; no session state. |
 | `src/offscreen/offscreen.ts`          | Plays a validated registered sound id through `chrome.runtime.getURL` at the validated volume; repeats it every 5 seconds until `STOP_SOUND`.                           |
-| `src/popup/popup.ts`                  | Alert-animation and sound preferences (including volume and repeat), sound preview, and the development-tester link.                                                     |
+| `src/popup/popup.ts`                  | Alert-animation and sound preferences (including volume and repeat), auto join, random answer, sound preview, and the development-tester link.                         |
 | `src/dev-testing/dev-testing.ts`      | Development-only PiP state simulator and local event log; reuses the production PiP controller/view and sound request.                                                  |
 
 ## Runtime flow
@@ -118,6 +122,9 @@ Content script (any live student page)
         ├──► sound-request.ts ──► Service worker ──► Offscreen player
         └──► pip-controller.ts / pip-view.ts ──► optional PiP window (Class started!)
 
+Content script (accepted new question, random answer on)
+  temporary answer-button MutationObserver → question-answer.ts → one random choice .click()
+
 Content script ── OPEN_SETTINGS ──► Service worker ──► chrome.action.openPopup (toolbar popup)
 Toolbar popup  ── PREVIEW_SOUND ──► Service worker ──► Offscreen player
 Toolbar popup, worker, and PiP views share chrome.storage.local preferences.
@@ -130,7 +137,7 @@ The worker has no monitoring state: it only forwards route changes and delivers 
 - **Previous route and monitoring state** live in the content page (`src/content/monitor.ts`) and survive worker suspension. Leaving the class, an unsupported route, or `pagehide` ends monitoring for that page; a supported class route resumes it after a refresh.
 - **Class-start join-box baseline** is a boolean in the content page. It starts from the prompt's visibility when the page is ready and after a BFCache `pageshow`, updates only on observed visibility changes, and is independent of route state and monitoring.
 - **PiP presentation state** is per page in `src/content/pip-controller.ts`: `CLOSED → OPEN_IDLE → SESSION_ACTIVE | QUESTION_ACTIVE → QUESTION_ANSWERED → QUESTION_ENDED`, with any close returning to `CLOSED`. Class-start and ended screens return to idle after the shared two-minute timeout. It is independent of monitoring.
-- **Preferences** live in `chrome.storage.local`: the booleans `pulseAlerts` and `soundEnabled`, and the registered `selectedSoundId`. They are not synced and contain no session or student data.
+- **Preferences** live in `chrome.storage.local`: the booleans `pulseAlerts`, `soundEnabled`, `repeatAlert`, `autoJoinClass`, and `randomAnswer`, and the registered `selectedSoundId` and whole-percent `soundVolume`. They are not synced and contain no session or student data.
 - **Worker state** is limited to an in-flight offscreen-creation promise. No registry or session data is kept.
 
 ## Event flow and lifecycle
@@ -143,8 +150,9 @@ The worker has no monitoring state: it only forwards route changes and delivers 
 6. With the window open, the accepted question changes it to the alert with `Date.now()`; closed/results/waiting after an alerted or answered question changes the same window to Question Ended with the local end-detection time. Duplicate end reports retain the original time. The ended screen returns to idle after a fixed two-minute timer (`QUESTION_END_IDLE_MS`), cleared by a new question, an explicit idle, or a close. If the window was open at the end, `monitor.ts` then reads the owner-supplied answer-result element and passes it to `controller.result()` to show your answer and the correct answer on that ended screen (D021).
 7. Leaving the class/session, changing class, an unsupported route, or opener `pagehide` closes the window and clears references. A generation token closes stale pending opens; a late old-window close cannot affect a newer window. BFCache restoration re-establishes the route baseline without reopening the window. Unsupported Document PiP or an opening failure shows a clear panel state while monitoring and sound continue; failure can be retried with another click.
 
-8. Class-start watch is separate from route monitoring. On any live iClicker page (including the unsupported course overview route), the content script checks the owner-supplied Join prompt when the page is ready and observes document mutations limited to child lists and the `class`, `aria-hidden`, `style`, and `hidden` attributes. Only a hidden-to-visible transition accepts a class start. It runs the single `createSessionStartAlerts` fan-out: `requestSessionStartSound()` asks the worker for the configured sound and `controller.session(detectedAt)` updates the window only if it is open. The window shows **Class started!** with local detection time and no question actions, then returns to idle after two minutes. Repeated visible checks, a prompt already visible at baseline, route changes, and the window being closed never alert. `pagehide` disconnects the observer; `pageshow` re-baselines it.
-9. On the course overview (`#/course/<id>/overview`), the same on-page panel shows a short watching widget while the Join prompt is hidden: **No active session. iNoti is watching and will alert you.** It has no notification-window button. It hides while the Join prompt is visible and returns when the prompt hides. Other unsupported routes keep the panel hidden, and question-route monitoring is unchanged.
+8. On the same accepted new-question transition, if the popup's **Random answer** setting (`randomAnswer`, off by default) is on, `monitor.ts` tries once and then watches with a temporary event-driven `MutationObserver` for the owner-supplied choice buttons (`#multiple-choice-a` to `#multiple-choice-e`). It clicks one available, visible, enabled choice at random once, then stops. It fails closed when the markup is absent, any choice is already selected, or no usable choice exists. The watcher stops on click, when the setting turns off, on the next question, when the question ends, when the class is left or an unsupported route appears, and on `pagehide`. It never clicks an already-active baseline question. It works with the notification window closed and reads no question or choice text; logs carry only the boolean click decision (D022).
+9. Class-start watch is separate from route monitoring. On any live iClicker page (including the unsupported course overview route), the content script checks the owner-supplied Join prompt when the page is ready and observes document mutations limited to child lists and the `class`, `aria-hidden`, `style`, and `hidden` attributes. Only a hidden-to-visible transition accepts a class start. It runs the single `createSessionStartAlerts` fan-out: `requestSessionStartSound()` asks the worker for the configured sound and `controller.session(detectedAt)` updates the window only if it is open. The window shows **Class started!** with local detection time and no question actions, then returns to idle after two minutes. Repeated visible checks, a prompt already visible at baseline, route changes, and the window being closed never alert. `pagehide` disconnects the observer; `pageshow` re-baselines it.
+10. On the course overview (`#/course/<id>/overview`), the same on-page panel shows a short watching widget while the Join prompt is hidden: **No active session. iNoti is watching and will alert you.** It has no notification-window button. It hides while the Join prompt is visible and returns when the prompt hides. Other unsupported routes keep the panel hidden, and question-route monitoring is unchanged.
 
 ## Sound alerts
 
@@ -197,7 +205,7 @@ dist/
 
 `DEBUG` in `src/shared/logging.ts` enables `[iNoti][content]`, `[iNoti][worker]`, `[iNoti][pip]`, and `[iNoti][offscreen]` logs. The development tester additionally emits `[iNoti][dev]` events and shows a safe event summary on-page. Only event names, normalized states, boolean decisions, and safe error categories are logged — no raw routes, IDs, payloads, arbitrary exceptions, or page content. Class-start logs report only baseline/visibility booleans and the normalized acceptance event.
 
-The worker remains disposable. Failed navigation delivery is not replayed; no polling, history patching, or network interception is used. DOM observation is limited to the owner-authorized join prompt (D019) and, briefly after a displayed question ends, the owner-authorized answer-result element (D021). The offscreen audio document is created on demand and never assumed to persist. Always-on-top is an API property, not evidence of tested background detection or UI compatibility. See [testing](TESTING.md) and [privacy](PRIVACY.md).
+The worker remains disposable. Failed navigation delivery is not replayed; no polling, history patching, or network interception is used. DOM observation is limited to the owner-authorized join prompt (D019), the optional random-answer choice buttons while one accepted question waits for them (D022), and, briefly after a displayed question ends, the owner-authorized answer-result element (D021). The offscreen audio document is created on demand and never assumed to persist. Always-on-top is an API property, not evidence of tested background detection or UI compatibility. See [testing](TESTING.md) and [privacy](PRIVACY.md).
 
 The on-page monitoring panel contains branding, a state-specific explanation, and an **Open notification window** button, sized 15rem × 10rem, vertically centered and inset 5rem from the right viewport edge. The brand row stays pinned at the top, the button is anchored to the bottom, and the explanation centers in the remaining space. The button only opens the optional window: while the window is open the button is removed (`hidden`), so the window's title bar is the only close control, and closing it leaves monitoring active. On viewports at or below 21.5rem wide, the right inset becomes 0.75rem.
 

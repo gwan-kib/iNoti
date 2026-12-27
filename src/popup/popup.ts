@@ -18,6 +18,10 @@ import {
   autoJoinEnabled,
 } from "../shared/auto-join-preference";
 import {
+  RANDOM_ANSWER_KEY,
+  randomAnswerEnabled,
+} from "../shared/random-answer-preference";
+import {
   DEFAULT_SOUND_ID,
   SOUND_OPTIONS,
   resolveSoundId,
@@ -108,6 +112,20 @@ export function bindRepeatAlertSetting(
     storage,
     REPEAT_ALERT_KEY,
     repeatAlert,
+  );
+}
+
+export function bindRandomAnswerSetting(
+  input: HTMLInputElement,
+  status: HTMLElement,
+  storage: PreferenceStorage,
+) {
+  return bindBooleanSetting(
+    input,
+    status,
+    storage,
+    RANDOM_ANSWER_KEY,
+    randomAnswerEnabled,
   );
 }
 
@@ -251,6 +269,10 @@ function initPopup() {
     document.querySelector<HTMLInputElement>("#auto-join");
   if (autoJoinInput && status && storage)
     void bindAutoJoinSetting(autoJoinInput, status, storage);
+  const randomAnswerInput =
+    document.querySelector<HTMLInputElement>("#random-answer");
+  if (randomAnswerInput && status && storage)
+    void bindRandomAnswerSetting(randomAnswerInput, status, storage);
   const soundChoice =
     document.querySelector<HTMLSelectElement>("#sound-choice");
   if (soundChoice) {
