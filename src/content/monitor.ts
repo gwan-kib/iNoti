@@ -8,7 +8,10 @@ import { clickJoinButton, isJoinBoxVisible } from "./session-detector";
 import { readQuestionResult } from "./answer-results";
 import { isNavigationChangedMessage } from "../shared/messages";
 import { watchAutoJoinPreference } from "../shared/auto-join-preference";
-import { watchRandomAnswerPreference } from "../shared/random-answer-preference";
+import {
+  saveRandomAnswer,
+  watchRandomAnswerPreference,
+} from "../shared/random-answer-preference";
 import { clickRandomAnswer } from "./question-answer";
 import { logger } from "../shared/logging";
 import {
@@ -38,6 +41,8 @@ let previous: Route = parseRoute(window.location.hash);
 let courseOverview = isCourseOverview(window.location.hash);
 let suspended = false;
 let pipStatus: PipStatus = { state: "CLOSED", opening: false };
+// Popup preference; off unless the user opted in to random answers.
+let randomAnswer = false;
 
 function panelStatus(): MonitoringPanelStatus {
   const monitoring = !suspended && previous.state !== "UNSUPPORTED";
@@ -48,6 +53,7 @@ function panelStatus(): MonitoringPanelStatus {
     watching:
       !monitoring && courseOverview && !joinBoxWasVisible,
     pip: pipStatus,
+    randomAnswer,
   };
 }
 
@@ -71,12 +77,19 @@ const controller = createPipController(
   () => requestAlertStop(),
 );
 
-const control = createMonitoringControl(document, () => {
-  if (suspended || previous.state === "UNSUPPORTED") return;
-  // The button only opens or closes the visual window; monitoring continues.
-  if (pipStatus.state !== "CLOSED") controller.close();
-  else void controller.open();
-});
+const control = createMonitoringControl(
+  document,
+  () => {
+    if (suspended || previous.state === "UNSUPPORTED") return;
+    // The button only opens or closes the visual window; monitoring continues.
+    if (pipStatus.state !== "CLOSED") controller.close();
+    else void controller.open();
+  },
+  undefined,
+  // The panel's stop control turns the saved setting off, which also cancels a
+  // pending choice through the storage watcher below.
+  () => saveRandomAnswer(false),
+);
 
 const alerts = createNewQuestionAlerts({
   requestSound: () => requestNewQuestionSound(),
@@ -129,7 +142,6 @@ function watchResult() {
 // the baseline route or a question that was already active. It works with the
 // notification window closed, like monitoring and auto join.
 let answerObserver: MutationObserver | undefined;
-let randomAnswer = false;
 
 function stopRandomAnswerWatch() {
   answerObserver?.disconnect();
@@ -181,6 +193,7 @@ watchRandomAnswerPreference((enabled) => {
   randomAnswer = enabled;
   log("random answer preference", { enabled });
   if (!enabled) stopRandomAnswerWatch();
+  control.render(panelStatus());
 });
 
 // The join prompt appears on the course overview route, which the question

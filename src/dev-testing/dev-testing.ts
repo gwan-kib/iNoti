@@ -23,6 +23,10 @@ import {
   resolveSoundId,
 } from "../shared/sounds";
 import {
+  saveRandomAnswer,
+  watchRandomAnswerPreference,
+} from "../shared/random-answer-preference";
+import {
   DEFAULT_SOUND_VOLUME,
   loadSoundPreferences,
   saveRepeatAlert,
@@ -73,8 +77,19 @@ function initDevTester() {
       controller.answered();
       appendLog("question answered");
     },
+    () => {
+      void saveRandomAnswer(false).catch(() => {});
+    },
   );
   preview.idle();
+  let randomAnswerEnabled = false;
+  const applyRandomAnswer = (enabled: boolean) => {
+    randomAnswerEnabled = enabled;
+    preview.setRandomAnswer(enabled);
+    pipView?.setRandomAnswer(enabled);
+  };
+  const unwatchRandomAnswer = watchRandomAnswerPreference(applyRandomAnswer);
+  window.addEventListener("pagehide", unwatchRandomAnswer, { once: true });
   const applyPulse = () => {
     preview.setPulseEnabled(pulseToggle.checked);
     pipView?.setPulseEnabled(pulseToggle.checked);
@@ -163,9 +178,17 @@ function initDevTester() {
     (pipDocument, onAnswered) => {
       // The controller handles the answered state and sound stop; the preview
       // mirrors it through the changed callback above.
-      const view = createPipView(pipDocument, () => window.focus(), onAnswered);
+      const view = createPipView(
+        pipDocument,
+        () => window.focus(),
+        onAnswered,
+        () => {
+          void saveRandomAnswer(false).catch(() => {});
+        },
+      );
       pipView = view;
       applyPulse();
+      view.setRandomAnswer(randomAnswerEnabled);
       if (pipDocument.defaultView) {
         stopFollowingSize = followPipSize(
           previewFrame,

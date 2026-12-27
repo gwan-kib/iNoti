@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import {
   RANDOM_ANSWER_KEY,
+  saveRandomAnswer,
   watchRandomAnswerPreference,
 } from "../src/shared/random-answer-preference";
 import type { PreferenceStorage } from "../src/shared/alert-preference";
@@ -68,6 +69,15 @@ it("stays safely off when storage is unavailable or unreadable", async () => {
   f.storage.local.get.mockRejectedValue(new Error("private"));
   watchRandomAnswerPreference(f.changed, f.storage);
   await vi.waitFor(() => expect(f.changed).toHaveBeenCalledWith(false));
+});
+
+it("saves random answer through the shared helper and tolerates missing storage", async () => {
+  const f = fixture();
+  await saveRandomAnswer(false, f.storage);
+  expect(f.storage.local.set).toHaveBeenCalledExactlyOnceWith({
+    [RANDOM_ANSWER_KEY]: false,
+  });
+  await expect(saveRandomAnswer(true, undefined)).resolves.toBeUndefined();
 });
 
 it("saves the popup random-answer toggle and restores it on write failure", async () => {

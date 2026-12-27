@@ -8,6 +8,13 @@ export function randomAnswerEnabled(value: unknown): boolean {
   return typeof value === "boolean" ? value : false;
 }
 
+export async function saveRandomAnswer(
+  enabled: boolean,
+  storage = preferenceStorage(),
+): Promise<void> {
+  await storage?.local.set({ [RANDOM_ANSWER_KEY]: enabled });
+}
+
 // Same live-wins-over-stale-read policy as the pulse preference. Missing or
 // unreadable storage keeps the safe off default.
 export function watchRandomAnswerPreference(

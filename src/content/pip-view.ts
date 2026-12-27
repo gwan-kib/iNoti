@@ -30,7 +30,11 @@ export function createPipView(
   document: Document,
   focusQuestion: () => void = () => {},
   answerQuestion: () => void = () => {},
-): PipView & { setPulseEnabled(enabled: boolean): void } {
+  stopRandomAnswer: () => void = () => {},
+): PipView & {
+  setPulseEnabled(enabled: boolean): void;
+  setRandomAnswer(enabled: boolean): void;
+} {
   document.title = "iNoti";
   document.documentElement.lang = "en";
   // PiP and the iframe preview have separate HTML documents, so each needs
@@ -58,7 +62,19 @@ export function createPipView(
   identity.append(createBrandLogo(document), brandText);
   const badge = document.createElement("span");
   badge.className = "status-badge";
-  brand.append(identity, badge);
+  // The compact brand row holds one pill: while random answer is on, this
+  // warning/stop control takes the badge spot. The title still states the screen.
+  const randomChip = document.createElement("button");
+  randomChip.type = "button";
+  randomChip.className = "random-answer-chip";
+  randomChip.hidden = true;
+  const randomChipText = document.createElement("span");
+  randomChipText.className = "random-answer-chip-text";
+  randomChip.append(randomChipText);
+  randomChip.addEventListener("click", () => {
+    if (!randomChip.hidden) stopRandomAnswer();
+  });
+  brand.append(identity, badge, randomChip);
   // Brand stays pinned at the top; this group centers below it.
   const center = document.createElement("div");
   center.className = "pip-center";
@@ -208,6 +224,17 @@ export function createPipView(
   return {
     setPulseEnabled(enabled) {
       document.body.setAttribute("data-pulse", String(enabled));
+    },
+    setRandomAnswer(enabled) {
+      randomChip.hidden = !enabled;
+      badge.hidden = enabled;
+      randomChipText.textContent = enabled ? "Random answer on · Stop" : "";
+      if (enabled)
+        randomChip.setAttribute(
+          "aria-label",
+          "Random answer is on. Stop random answer",
+        );
+      else randomChip.removeAttribute("aria-label");
     },
     idle() {
       goToQuestion.hidden = true;
