@@ -1,12 +1,23 @@
 # Architecture decisions
 
-These records distinguish implemented choices from future directions. **Accepted direction does not mean browser-verified.** D009 defines route policy, D013 defines Document PiP monitoring, and D012 defines navigation observation/permissions. D011 records superseded popup delivery. D005 and D010 record superseded native-delivery choices.
+## Current decisions at a glance
+
+Earlier records preserve the alternatives considered at the time. The [architecture guide](ARCHITECTURE.md) describes the current implementation and the [changelog](../CHANGELOG.md) identifies which changes are packaged.
+
+| Topic | Current decision | Records |
+| --- | --- | --- |
+| Question alerts | The student tab detects route transitions and keeps monitoring with the overlay closed. | D009, D012, D017 |
+| Class starts | A separate Join-prompt visibility transition can trigger an alert and an optional click. | D019 |
+| Overlay | A user click opens Document PiP. Acknowledgement keeps the timer running until the question ends. | D013, D015, D018, D021 |
+| Audio | The offscreen document plays local sounds and handles repeat timing. | D006, D017, D020, D023 |
+| Settings and data | Preferences stay local. Session history and cross-tab coordination remain deferred. | D003, D004, D007, D014, D023 |
+| Optional answers | One eligible click at most per accepted question, off by default. | D022 |
 
 For each future record include an ID, status (proposed, accepted, or superseded), context, choice, alternatives, consequences, and evidence. Link an issue only if one exists. Update a record or supersede it when new evidence changes the choice.
 
 ## D001: Small MV3 extension with separated responsibilities
 
-Status: accepted design direction; popup and coordination remain later work.
+The component split and popup are implemented. Cross-tab coordination remains deferred.
 
 Reliable question alerts are the core goal. Use a content script for iClicker interpretation, a disposable service worker for coordination and delivery, and a popup for current status/settings. Use TypeScript, a lightweight build, and plain HTML/CSS instead of a UI framework for the small popup.
 
@@ -30,7 +41,7 @@ Tests must cover concurrency, stale events, refresh/reconnect, and separate sess
 
 ## D004: Persistent settings and ephemeral monitoring state
 
-Status: proposed storage selection.
+Local settings are implemented. The session-storage proposal below remains deferred.
 
 Use `chrome.storage.local` for monitoring/sound preferences and `chrome.storage.session` for registry, dedupe, and notification mappings. This separates user preferences from short-lived session data. Avoid sync unless cross-device settings are explicitly desired.
 
@@ -110,7 +121,7 @@ Status: superseded by D013 for delivery/build/lifecycle and D012 for navigation/
 
 Context: the owner wants a visible proof-of-concept alert independent of OS notification banners and detailed evidence of where route detection or delivery fails. Route parsing and hashchange observation remain unchanged.
 
-Choice: open local `alert.html?detectedAt=<timestamp>` using `chrome.windows.create`, type popup, 400 by 180 pixels, focused. The page uses packaged HTML/CSS/JS, validates the timestamp, renders with textContent, and closes its own window on Ãƒâ€”. It remains open until closed. This is not an action popup, OS overlay, or always-on-top window; focus stealing is intentional for this testing stage.
+Choice: open local `alert.html?detectedAt=<timestamp>` using `chrome.windows.create`, type popup, 400 by 180 pixels, focused. The page uses packaged HTML/CSS/JS, validates the timestamp, renders with textContent, and provides a close button. It remains open until closed. This is not an action popup, OS overlay, or always-on-top window; focus stealing is intentional for this testing stage.
 
 Permissions: remove notifications with no replacement API permissions. Keep only the exact student-site static content-script match. The [Chrome windows API](https://developer.chrome.com/docs/extensions/reference/api/windows) requires tabs permission for sensitive tab properties, not this window creation. No tab content inspection, storage, external resources, or telemetry is introduced.
 
@@ -140,6 +151,8 @@ Evidence: [Chrome webNavigation documentation](https://developer.chrome.com/docs
 
 ## D013: User-started Document Picture-in-Picture monitoring
 
+D017 supersedes the monitoring rules below. The click now opens only the visual overlay.
+
 Status: accepted and implemented at the owner's request; real Chrome/iClicker validation pending. Supersedes D011 delivery/build/lifecycle and D012's NEW_POLL delivery path. D009 route policy and D012 navigation filtering remain unchanged. Superseded in part by D017, which makes monitoring independent of the window and redefines closing PiP as closing only the visual surface.
 
 Context: a persistent small surface should show idle status and new questions while the student works in other tabs/applications. A normal popup window cannot provide the intended always-on-top behavior.
@@ -158,6 +171,8 @@ Evidence: [Chrome Document PiP documentation](https://developer.chrome.com/docs/
 
 ## D014: Local alert-animation preference
 
+D023 moves the control to the overlay while preserving the saved preference.
+
 Status: accepted and implemented at the owner's explicit request. Expands the popup scope only for pulse versus solid alert appearance.
 
 Choice: active-question backgrounds gently pulse by default, using a 2.4-second CSS cycle in which a soft lavender circle grows outward from the middle of the question title over the pink alert surface and fades as it expands. The popup can disable motion, retaining a solid soft pink alert. System reduced-motion preferences also disable animation. Idle stays unchanged. Save only boolean `pulseAlerts` in `chrome.storage.local` and subscribe to local changes in open views. No session state is persisted, and the worker still only forwards navigation.
@@ -173,6 +188,8 @@ Status: accepted and implemented at the owner's request. Active alerts expose Go
 Evidence: [Chrome Document PiP documentation](https://developer.chrome.com/docs/web-platform/document-picture-in-picture#focus_the_opener_window) documents opener focusing from Chrome 123. This supersedes the deferred click-focus scope and Chrome 116 minimum of D013.
 
 ## D016: Manual answer control on the active alert
+
+D021 supersedes the original return-to-idle behavior.
 
 Status: accepted and implemented at the owner's request. Adds one control to the active alert only. The "returns PiP to idle" behavior is superseded by D021; the button now keeps the window on the live question and shows that it is still ongoing.
 
@@ -228,7 +245,7 @@ Evidence: synthetic detector, monitor lifecycle, controller/view, sound-request,
 
 ## D020: Repeat alerts loop in the offscreen player with explicit stops
 
-**Decision:** Volume and repeat are local sound preferences (`soundVolume` 0-100, default 100; `repeatAlert` boolean, default off). The worker decides whether a new-question alert repeats and sends a validated volume (0..1) and repeat flag with `PLAY_SOUND`. The offscreen player owns the 5-second repeat timer, and repeats stop when the worker sends `STOP_SOUND` after content reports the question ended, the user clicked **Answered**, the class page was left or hidden, or the user turned off sound or repeat. A new alert or class start replaces the running loop, and class starts always play once.
+**Decision:** Volume and repeat are local sound preferences (`soundVolume` 0-100, default 100; `repeatAlert` boolean, default off). The worker decides whether a new-question alert repeats and sends a validated volume (0..1) and repeat flag with `PLAY_SOUND`. The offscreen player owns the 5-second repeat timer, and repeats stop when the worker sends `STOP_SOUND` after content reports the question ended, the user clicked **Answered**, the opener received `pagehide` or left the class, or the user turned off sound or repeat. A new alert or class start replaces the running loop, and class starts always play once.
 
 **Why:** The offscreen document already owns audio playback, so repeating there keeps the worker free of long timers that Chrome may suspend, and needs no new permission. Content sends only generic event types; no page data crosses the boundary.
 
@@ -270,9 +287,21 @@ Consequences: the feature depends on iClicker's current answer-button markup, so
 
 Evidence: synthetic detector, preference, popup binding, and monitor lifecycle tests. Live iClicker button timing, whether iClicker records the selected answer, and browser behavior remain manual browser checks.
 
+## D023: Shared sound choices and overlay controls
+
+Implemented on `main`. The menu and layout differ from the [student downloads](../CHANGELOG.md#available-downloads).
+
+**Problem.** Sound names have changed and several recordings were removed. Old profiles may still store those IDs. The popup and tester must agree on the choices.
+
+**Decision.** Keep the existing `ring` ID for **Chime (Default)** and `tone` for Aura. Derive the accepted IDs from the registry, resolve retired choices to Chime when reading preferences and validate playback separately. This avoids rewriting existing profiles or maintaining two lists. Both menus use the same seven files. **Play** previews once. **Test sound** exercises the real notification path.
+
+**Overlay.** Keep the pulse switch in the overlay, where the student can see its effect. It uses the existing `pulseAlerts` key. The popup holds sound and class controls. The overlay launcher hides while open and the title bar closes it.
+
+**Evidence.** Registry, offscreen, preference, worker and tester tests cover fallback and playback. See the [verification record](TESTING.md#verification-record) for browser coverage.
+
 ## Decisions still required
 
 - Per-question identity, cross-tab duplicate handling, and any future fingerprint policy.
 - Stale cross-tab event ordering, dedupe retention, and delivery retries.
-- Persistent preference defaults and the supported OS verification matrix.
+- The supported operating systems and browser verification matrix.
 - Measured background/minimized audio, OS audio routing, and discard limitations.

@@ -1,226 +1,98 @@
-# Testing and verification
+# Testing iNoti
 
-## Commands
+These checks target the code on `main`. Compare downloads against the [version history](../CHANGELOG.md). A local build, the GitHub ZIP and the store listing can differ even when two display the same version number.
 
-Use Node 22.13+ within 22.x and npm 10 or 11; see [setup](../CONTRIBUTING.md).
+## Automated checks
 
-| Command             | Check                                                                                       |
-| ------------------- | ------------------------------------------------------------------------------------------- |
-| `npm ci`            | Reproducible installation                                                                   |
-| `npm run lint`      | Source, tests, configuration; excludes local nested .kilo worktrees                         |
-| `npm run typecheck` | Strict TypeScript and Chrome types                                                          |
-| `npm test`          | Real Vitest tests under tests/                                                              |
-| `npm run build`     | Five-stage extension package (content, worker, popup, tester, offscreen) plus copied sounds |
-| `npm run check`     | Lint, type-check, tests, build                                                              |
+Run `npm ci` in a fresh checkout, then `npm run check`. The [developer guide](../CONTRIBUTING.md) covers Node and npm versions, individual commands and extension loading.
 
-CI runs equivalent checks; hosted CI results remain separate from local verification.
+| Area | What the automated tests cover |
+| --- | --- |
+| Routes and lifecycle | Exact hashes, UUID normalization, same-class transitions, duplicate signals, initial load, class changes, page hide and restore |
+| Class starts | Join prompt visibility, hidden-to-visible transitions, baseline suppression, optional Join clicks and disabled controls |
+| Optional answers and results | Choice availability, selection guards, delayed rendering, observer cleanup, result variants and missing markup |
+| Worker and messages | Origin and frame filtering, rejected senders and payloads, delivery failures, popup opening, offscreen creation and stop requests |
+| Sound and preferences | Local WAV headers, unique IDs, fallback and migration, invalid settings, volume, repeat cancellation, preview and rejected playback |
+| Overlay and panel | Pending opens, closure, state transitions, timer cleanup, result rendering, pulse, dimensions, icons, drag and tester wiring |
 
-## Automated coverage
-
-- Unchanged pure route parser/transition matrix, initial active/refresh baseline, unsupported and cross-class safeguards.
-- Class-start join-prompt visibility (owner markup, collapsed class, `aria-hidden`, `hidden`, missing inner/button, computed `display`/`visibility`/`opacity`), baseline at page ready and BFCache restore, hidden-to-visible alerting once, repeated-mutation suppression, reset when hidden, sound with the window closed, PiP `Class started!` alert and timeout, question replacement, overview watching widget visibility and hiding while the prompt is visible, and worker/request handling of `SESSION_STARTED_DETECTED`.
-- Question-result reader for the three owner-supplied result variants (no correct answer, incorrect, correct), whitespace normalization, answer length bound, most recent container selection, and fail-closed cases (missing container, empty container, no Your Answer, missing paragraph, blank text).
-- Answered keeps the window open in the `QUESTION_ANSWERED` state with the elapsed timer, shows **Question still ongoing**, then moves to the ended screen and can show results. Result display on the ended screen shows your answer, the correct answer, Correct/Incorrect, the no-answer-key note, clears on idle or the next question, and ignores late results on other screens. Monitor integration covers results rendered after the end route change through the temporary observer, the Answered-to-ended flow, and stopping the wait when the next question arrives; logs carry no answer text.
-- History/fragment forwarding, top-frame/exact-origin filtering, document targeting, unsupported sanitization, private error handling.
-- Supported-route control visibility, synchronous user-action PiP request, duplicate-click guard, idle startup, same-window alert/idle transitions, local time rendering, and the panel Open on-screen overlay button (hidden while the window is open).
-- Consecutive hashchange/webNavigation deduplication in both orders, malformed contracts, wrong-direction messages and untrusted navigation senders.
-- Monitoring/window separation: monitoring continues with the window closed, opening the window neither starts nor requires monitoring, closing it neither stops monitoring nor blocks later sounds, leaving the class stops the old session, and unsupported routes produce no alerts or sounds.
-- One accepted new question produces one sound request and at most one window transition; the window closed still requests exactly one sound; opening the window during an active question, reopening it, and closing it produce no sound; baselines, waiting/ended transitions, duplicates, and repeated active events stay silent.
-- Sound registry (default entry, strict/lenient resolution), local `soundEnabled`/`selectedSoundId` defaults/malformed fallback, and popup load/save/rollback.
-- Service worker sound delivery: malformed requests and untrusted senders ignored, enabled requests ensure/reuse the offscreen document, disabled requests create none, a `PREVIEW_SOUND` request plays even while disabled, concurrent requests create once, registered/default id forwarded, unknown persisted ids fall back, and failures log safely.
-- Sound requests send only a generic message: `NEW_QUESTION_DETECTED` for a question and `PREVIEW_SOUND` for the popup preview, with rejected sends logged safely.
-- Offscreen player: registered ids resolve to the expected extension URL, invalid messages/ids do not play, replay stops the previous chime, and rejected `play()` promises are handled.
-- Unsupported API, sync/async request failures with explicit retry, late pending-open cleanup, and stale close events.
-- Toolbar popup wiring to the extension-owned dev tester and manifest permission regression coverage.
-- Icon rule guard: the popup HTML and PiP view use `material-symbols-rounded` with the Rounded Google Fonts link and no inline SVG.
-
-Small EventTarget/DOM fakes and injected window/view boundaries keep tests dependency-free. These do not emulate user activation enforcement, isolated-world API exposure, CSP, layout, browser size clamping, always-on-top behavior, real audio output, or background/minimized execution. Removed NEW_POLL worker sender tests belonged to the deleted receiver; active worker-origin/navigation sender validation remains covered.
+Tests use synthetic examples. Keep them free of real routes, student identifiers and submitted work. For the exact observed markup and known limits, see [detection strategy](DETECTION_STRATEGY.md).
 
 ## Build inspection
 
-Confirm `dist/assets/icon-128.png` is a transparent 128 × 128 copy of the iNoti logo and the built manifest's `icons.128` points to it. Reload the unpacked extension to inspect its icon in Chrome.
+1. Confirm the five builds produce `content.js`, `background.js` and the popup, tester and offscreen pages with their scripts. Verify all manifest targets, icons, shared styles and page dependencies exist. Rebuild over an old output directory to catch stale assets.
+2. Check Manifest V3, Chrome 123 minimum, the single student-site match and the three [documented permissions](PRIVACY.md#why-chrome-asks-for-permissions). The extension must contain no remote scripts, Vite client, native notification fallback or obsolete alert window.
+3. Compare the names and bytes of `dist/assets/sounds/` with `assets/sounds/` and the [registry](../src/shared/sounds.ts). Expect exactly seven WAVs on `main`. No generation files or unused recordings belong in the build.
+4. Open `chrome://extensions`, reload the extension, inspect the errors and service worker, and refresh any open student and tester tabs. Confirm only one iNoti copy is enabled.
 
-After CSS sizing changes, check the popup, tester, PiP, and monitoring control at default and increased browser font sizes and narrow viewports. Static lengths use `rem`; verify text wrapping, focus outlines, and control visibility. The shadow control inherits the host document root size. The preview must still match the actual PiP content viewport in CSS pixels.
+## Preview and playback
 
-Confirm `dist/shared/brand-colors.css` exists for popup/tester stylesheet imports. After palette edits, rebuild and reload; check the popup, inline preview, real PiP, and on-page monitoring button for consistent colors and legible focus/disabled states.
+Use the [tester guide](../dev-testing/README.md) for the exact URL. The popup shortcut is hidden by default. The Vite preview is useful for layout. The extension-owned tester can reach the real worker and audio player.
 
-After building, dist must contain manifest.json, content.js, background.js, assets/inoti-logo.png, assets/sounds/{tone,ring,prism,dewdrop,halo,silver,skip}.wav, popup/{popup.html,popup.css,popup.js}, dev-testing/{index.html,dev-testing.css,dev-testing.js}, and offscreen/{offscreen.html,offscreen.js}. Verify no legacy alert-window HTML/JS/CSS or generation scripts remain, including when building over an old dist. The first stage clears output and copies the whole `assets/sounds/` directory. Verify only webNavigation, storage, and offscreen permissions, exact student-site content match, minimum_chrome_version 123, the toolbar popup includes the pulse and sound preferences and links to the extension-owned dev tester, and no remote scripts (icon fonts load over a Google Fonts stylesheet link, not a script). PiP and popup icons load that stylesheet and font; sound uses only the bundled local asset. Source and bundles must contain no Chrome window/native-notification alert path. dist remains ignored and untracked.
+### Visual checks
 
-## Hot reload smoke check
+- **Hot reload.** With `npm run dev`, edit a surface stylesheet and verify that only the intended surface changes. Check the embedded popup, panel, inline preview and an open PiP window.
+- **Overlay.** Test the requested 18rem × 8rem footprint, browser-clamped sizes, resizing, increased fonts and keyboard navigation. Keep the logo and pulse control visible in opposite corners. Confirm the inline preview follows the real window size. Static styles use rem. Runtime window dimensions use CSS pixels.
+- **Clock.** Start a question. Verify a local start time in hours and minutes and a timer beginning at 0:00. Check rollover at one minute and one hour, recovery after a delayed tick, and no repeated screen-reader announcements. **Answered** keeps the clock. Ending or closing clears it.
+- **Appearance.** Check **Waiting for a question**, **Class started!**, **New question**, **Question still ongoing** and **Question ended**. Check the three result fixtures. Verify the pulse only animates for class starts and active questions. Test the concentric-circle toggle and reduced motion. Check persistence in a real student overlay because the tester can override pulse locally.
+- **Panel.** Exercise all six simulated states. Check the initial right inset, narrow screens, viewport bounds and drag handle. Verify the picture-in-picture icon appears beside **Open on-screen overlay**. The launcher hides while open. An unsupported API disables it and an open failure allows retry.
+- **Settings.** On Chrome 127+ check that the gear opens the toolbar popup in the correct window. Click it again during dismissal, then retry after closing with Escape. Check focus, keyboard access, the dismissible toolbar fallback on failure, and that dragging does not trigger settings.
 
-Run `npm run dev` and open the local tester. Switch the inline preview to a question, open real PiP, and edit `src/content/pip-view.css`: both views should update styles without resetting their state. Edit `src/content/monitoring-control.css`: the mock monitoring panel should restyle in place without resetting. In the injected **Popup preview** frame (served live from `src/popup/`), confirm the popup renders with its styles and all sound options, and that editing `popup.css`, `popup.html`, or `popup.ts` updates the frame. Edit tester CSS to check its live styling. Other HTML/TypeScript changes should reload the page; reopen PiP with a click. After stopping the server, confirm `npm run check` still builds the standalone extension. Localhost testing does not establish live iClicker compatibility.
+### Sound and preferences
 
-## Development tester
+Start with a fresh profile or record the existing preferences and restore them after testing.
 
-Change `PIP_DIMENSIONS_REM` in `src/shared/pip-dimensions.ts` to size the real PiP request and the initial inline preview in rem. Each user-started request converts the rem footprint using the opener root font size; verify 288 x 128 CSS pixels at 16px and 360 x 160 at 20px before browser clamping. Font changes do not resize an already-open PiP. Rebuild, reload the extension, and refresh the tester after editing. After **Open PiP**, verify the preview matches the actual PiP content viewport, including Chrome's size clamping, and follows manual window resizing. Closing PiP detaches the resize listener and retains the last preview size; reopening synchronizes again. The preview does not reproduce Chrome's title bar or window frame.
+| Action | Expected result |
+| --- | --- |
+| Open popup and tester | Chime (Default), Aura, Prism, Dewdrop, Halo, Silver and Skip appear in order. Fresh settings use Chime at 100%, sound on and repeat off. |
+| Select each sound, change volume, click **Play**, then reopen | Selection and percentage persist. Preview plays once even with **Sound alerts** off. Test 0%, an intermediate setting and 100%. |
+| Click **Test sound** with sound off | The worker skips playback and creates no new audio document. Visual monitoring remains available. |
+| Enable sound, disable repeat and test each recording | One local WAV plays. Compare loudness with Chime and Aura at a fixed volume. Check clean edges, both Skip taps and Dewdrop’s pitch lift. |
+| Load retired IDs in a test profile | `default`, `bubble`, `pop`, `bell`, `start` and unknown IDs fall back to Chime. `success` resolves to Aura and `timer` to Chime. |
+| Enable repeat, then trigger a new question | Playback repeats about every five seconds. A new alert replaces the old loop. Verify **Answered**, end, exit, mute and disabling repeat separately. A class start plays once. |
 
-Both surfaces render `src/content/pip-view.ts` directly for markup, text, and idle/question rendering, with styles imported from `src/content/pip-view.css`. Edit `.question-title-text` or `.detection-time-text` in that stylesheet to style the named text spans; no separate tester view needs updating. The toolbar popup uses its own `src/popup/popup.css`, a left-aligned brand row with GitHub and LinkedIn link buttons, and no page title. The preview wrapper scrolls on narrow screens instead of shrinking the PiP viewport and adds no border or rounding to the view. **Open PiP** also uses the production controller for real window lifecycle testing; the inline preview's simulation buttons are not a browser lifecycle emulation.
+## Live class checks
 
-After building and reloading the unpacked extension, click the iNoti toolbar icon and choose **Dev testing**. The tester must work without an iClicker tab. Confirm the inline preview can switch between idle and New question, the displayed time updates locally, the active alert's **Go to Question** and **Question Answered** controls behave in both the preview and the real PiP, **Open PiP** opens the shared PiP view from the click, **Answered** changes both views to Question still ongoing with the timer running, **End Question** shows Question Ended and the local end time, stops the elapsed timer, and removes pulsing, **End: Correct**, **End: Incorrect**, and **End: No answer key** end the question and show the matching answer comparison in both views, and **Close PiP** closes it. In the Monitoring panel section, confirm the embedded on-page control renders in a mock page and that **Not monitoring**, **Monitoring**, **Opening**, **Unsupported**, and **Failed** show the matching labels and disabled states, and that the panel also follows the real controller as **Open PiP** and **Close PiP** are used. In the Sound section, confirm the checkbox loads the saved `soundEnabled` value and that changing it writes the same local preference the popup and worker use; confirm the **Notification sound** dropdown lists Chime (Default), Aura, Prism, Dewdrop, Halo, Silver, and Skip, reflects the saved `selectedSoundId`, and writes a registered id only. With sound on, **Test sound** should produce one audible chime of the selected sound through the real worker → offscreen path, and with sound off it should log `sound disabled` in the worker without creating the offscreen document. Confirm the on-page event log and DevTools `[iNoti][dev]`/`[iNoti][worker]` output contain only generic state/capability information. Clearing the log affects only the tester page.
+Use an authorized test class. Keep both automation options off except for their dedicated checks. Record the commit or package, OS, Chrome version, date, initial state, expected and actual behavior. Mark skipped cases explicitly.
 
-The tester is not evidence that route detection, background delivery, reconnect behavior, or authenticated iClicker compatibility works. Those still require the real-browser matrix below. Optional local console captures belong under `dev-testing/logs/`, which is intentionally ignored by Git.
-
-## Go to Question checks
-
-`npm run check` passed lint, type-check, all 98 tests, and all four production builds. Browser inventory returned no connected browsers or apps, so real focus, retained PiP visibility, keyboard, and layout checks were not run.
-
-From a real PiP active alert, switch to another tab/application and click Go to Question (also test Tab then Enter/Space). Verify the original iClicker tab gains focus, PiP stays open, and the timer and monitoring continue without reset. Idle and ended screens must hide the button. Repeat on the next question and after stopping/restarting monitoring. In the development tester, the button focuses the tester opener only. Check button visibility, wrapping, and keyboard focus at the clamped window size and increased font sizes. Chrome 123+ is required. Automated callback/visibility tests cannot establish real browser focus or cross-application behavior.
-
-## Question Answered checks
-
-On a real PiP active alert, click Answered (also test Tab then Enter/Space). Verify both action buttons sit below the alert content without overlapping it in the clamped window, the pulse stops, the elapsed timer keeps running, the title reads **Question still ongoing**, the start time stays below the timer, the buttons hide, and any repeated alert sound stops while monitoring stays started with the control still reading Monitoring. Confirm the later route change to waiting/results moves the same window to Question ended and shows the local end time (and results when present), rather than returning to idle. Confirm the next detected question alerts again in the same window. Idle and ended screens must hide the button, and a stale click after close or stop must do nothing. In the development tester, Answered changes both the inline preview and the real PiP to Question still ongoing. Automated view/controller tests cover visibility, the answered state, and the transition to ended; layout, keyboard, and live iClicker behavior remain browser checks.
-
-`npm run check` passed lint, type-check, 261 tests across eighteen files, and all five production builds for the current change. Layout, keyboard, real iClicker result timing, and live behavior were not run because no connected browser or authenticated class session is available.
-
-## Question ended screen checks
-
-In the tester, open PiP, choose New Question, then End Question. Verify the neutral background, Question Ended title, local Ended at time, and hidden elapsed timer. Confirm the ended screen returns to the waiting screen about two minutes later (a fresh `End Question` should idle the real window then the inline preview), and that a new question before the timeout cancels it. Choose **End: Correct**, **End: Incorrect**, or **End: No answer key** to check the result rows on the ended screen. In a controlled class, check both active-to-waiting and active-to-results routes. Repeated end reports must retain the first end time and must not restart the timeout. The next question must restore the active title, pulse preference, and fresh elapsed timer in the same window. Initial waiting/closed routes and opening the window on an already-active question must not invent an ended alert. Leaving the class ends monitoring; closing the window does not. Automated controller tests cover the timeout and its cancellation with fake timers.
-
-`npm run check` passed lint, type-check, all 96 tests, and all four builds. Automated controller, route integration, and view tests cover ended transitions and cleanup. Live iClicker and visual browser verification remain pending; no connected browser or authenticated class session is available in this session.
-
-## Elapsed timer checks
-
-`npm run check` passed lint, type-check, all 94 tests, and all four builds for this update. The concurrent 10 x 10 rem footprint was preserved and its size expectations updated. No connected browser or controlled live class was available for visual/live verification.
-
-Automated tests cover immediate 0:00, delayed ticks, minute/hour formatting, reset on the next question, replacement of an existing interval, cleanup on idle/pagehide, and nonnegative elapsed time. In Chrome, simulate a question in the tester and confirm preview/PiP count up, stay readable at the clamped window size, and return to idle without a timer. Toggle pulsing while counting and verify no timer reset. Close/reopen PiP and verify the next alert starts fresh. Background the opener and verify the display catches up after delayed execution. A controlled live class is still needed to verify actual detection timing.
-
-## Alert background manual checks
-
-In a supported iClicker tab, open the notification window. Verify that the pulse button is purple by default. During an alert, click it or press Space to turn the icon gray and stop the animation. Check that the timestamp and elapsed timer are uninterrupted. Reopen the window and restart Chrome to verify persistence. Re-enable the pulse and check that idle stays solid. Enable system reduced motion and confirm that even active alerts stay solid. In the tester, verify that the inline preview, PiP, and pulse checkbox update together without changing the saved preference.
-
-Automated preference tests cover defaults, malformed values, local live updates, stale initial reads, disposal, read/write failure, PiP save rollback, and active/idle rendering. Browser animation, reduced-motion behavior, persistence across Chrome restarts, and live iClicker delivery still require the manual checks.
-
-## Sound preference checks
-
-Open the toolbar popup and confirm **Sound** lists Chime (Default), Aura, Prism, Dewdrop, Halo, Silver, and Skip, with Chime selected on a fresh profile. Confirm **Volume** defaults to 100%, updates its percent label as the slider moves, saves `soundVolume`, and applies to **Play** and alerts; confirm the value persists after reopening the popup. Confirm **Repeat until answered** defaults to off and saves `repeatAlert`. With it on and sound on, trigger a new question and confirm the sound replays about every 5 seconds until **Answered** is clicked in the notification window, the question ends, the class page is left, or sound or repeat is turned off. Confirm a new question restarts the repeat, class starts play once, and closing the notification window does not stop the repeat. Run the tester Sound section and confirm its **Volume** slider and **Repeat alert until answered** checkbox load and save the same local values and show them in the status line. In the popup, pick each option and click **Play** to confirm the selected chime previews; confirm the preview also plays while **Sound alerts** is off (it is an explicit user action), then close and reopen the popup and confirm the selection persists. In the extension-owned tester, set the same dropdown and click **Test sound** after each change; the selected chime should play once through the offscreen document while sound is on. Tamper with `chrome.storage.local` (`selectedSoundId`) to an unknown value in DevTools and confirm the next load falls back to Chime. Repeat with the retired IDs `default`, `bubble`, `pop`, and `bell`. Turn **Sound notification** off and confirm **Test sound** logs `sound disabled` in the worker with no offscreen document created, then re-enable and confirm the next question or **Test sound** plays again. Actual audible output still requires a machine with working audio and is not established by the automated tests. Verify that the build contains exactly the seven registered WAVs and that each matches its source file byte for byte.
-
-At a fixed volume, compare Prism, Dewdrop, Halo, Silver, and Skip with Aura and Chime. Listen for similar loudness, a prompt start, and a clean decay. Check that Skip retains both taps and that Dewdrop retains its pitch lift.
-
-## Question result checks
-
-Build, reload the extension, and use a controlled class with the notification window open. Confirm that when a question ends, the window shows Question ended, the local Ended at time, and the answer comparison from iClicker's results element: **Correct** or **Incorrect** outcome, **Your Answer** with your submitted answer, and **Correct Answer** with the instructor answer when shown. Confirm the no-answer-key variant shows only **Your Answer** and "No correct answer shown." Confirm "Your Answer" text matches iClicker for each of the three variants and that repeated end reports do not replace the displayed result or restart the two-minute timeout. Confirm a question that ends with the notification window closed reads nothing and simply shows the normal end behavior the next time the window is used. Confirm a result that iClicker renders after the route change appears in the window without reloading the page. Confirm the next question clears the previous result and starts a fresh alert, and that leaving the class or closing the window stops any pending wait. Check DevTools `[iNoti][content]`/`[iNoti][pip]` logs: they may show `PiP -> question result shown` with only `outcome` and `hasCorrect`; they must never contain answer text. Visually confirm the result rows, outcome badge, and no-answer-key note fit in the requested 18rem × 8rem window and Chrome-clamped sizes, including increased fonts.
-
-Automated coverage verifies the owner-markup reader, view rendering for all three variants, controller state rules, monitor result timing and stop conditions, and dev-tester sample result buttons. Live iClicker result markup timing, visual fit, and real authenticated classes were not run because this environment has no connected browser or authenticated class session.
-
-## Random answer checks
-
-Build, reload the extension, and use a controlled class with **Random answer** off by default. Confirm the popup shows **Random answer** unchecked and that a new question does not click any answer choice. Turn it on, confirm `randomAnswer` saves locally and persists after reopening the popup, then let a new question appear. Confirm iNoti clicks one available, visible, enabled choice once after the owner-supplied multiple-choice buttons render, and that repeated attribute changes or later mutations do not click again. Confirm that if the buttons render late after the route change, the click happens once when they appear without a page reload. Confirm that an already answered question (a button with `btn-selected` or `aria-pressed="true"`), a disabled or hidden button, and a question that was already active at page load are never clicked. Turn the setting off while a question is still waiting for buttons; confirm no click occurs, and that the next new question follows the new setting. Confirm random answer still works with the notification window closed. Check DevTools `[iNoti][content]` logs: they may show `random answer selected { clicked: true }`; they must never contain a choice id, the chosen letter, question text, or choice text. Confirm the click does not add any sound, alert, or PiP state change beyond the existing new-question alert, and that leaving the class or hiding the page stops any pending wait.
-
-Automated coverage verifies the owner-markup choice detector, deterministic random draw mapping and clamps, fail-closed behavior for missing, answered, disabled, and hidden choices, the random-answer preference and popup binding, and monitor lifecycle (off by default, one click per accepted question, late buttons, baseline skip, live toggle, stop on end/leave/pagehide). Live iClicker button timing, whether iClicker accepts the scripted click as a submitted answer, and visual popup layout were not run because this environment has no connected browser or authenticated class session.
-
-## Class-start join-prompt checks
-
-Build, reload the extension, and open a live `https://student.iclicker.com` course overview page where the class is not yet started. Confirm the on-page widget shows **No active session. iNoti is watching and will alert you.** with no notification-window button while the Join prompt is absent or hidden. Confirm the widget hides while the Join prompt is visible and returns when it hides, and that a prompt already visible at page ready keeps it hidden. Confirm no class-start alert appears while the Join prompt is absent or hidden. When the instructor starts class and the `Your instructor started class.` Join prompt becomes visible, confirm exactly one sound plays (if **Play sound** is on) and, if the notification window is open, it shows **Class started!** with the local detection time and no Go to Question/Answered buttons; the window returns to waiting after about two minutes. Confirm repeated mutations while the prompt stays visible do not replay the alert. Hide the prompt (for example set `aria-hidden="true"` in DevTools) and show it again: a new class start should alert once. Confirm a prompt already visible when the page becomes ready does not alert. Check that the worker log shows `session start accepted by content` and the offscreen document plays the selected sound, and that logs contain only booleans and normalized states (no prompt text or IDs). Closing the notification window and repeating a class start must still play exactly one sound and never open the window.
-
-Automated coverage verifies the detector, observer lifecycle, dedupe, sound request, and PiP view/controller behavior. Live iClicker routing, prompt timing, actual sound output, and browser rendering were not run because this environment has no connected browser or authenticated class session. iClicker markup changes could also require updating `src/content/session-detector.ts`.
-
-## Real unpacked Chrome manual matrix
-
-Build, reload the extension in chrome://extensions, refresh the student tab, and record build revision, date, desktop Chrome version, OS, display scaling, and actual results. Use an authorized authenticated class/instructor session; synthetic route changes are not evidence of live poll compatibility. Never submit answers or retain identifiers for this test.
-
-All rows below are **pending real-browser verification**.
-
-| Scenario                                                                   | Expected result                                                                                                                  |
-| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Enable **Play sound**, join a supported class, leave the window closed     | Monitoring runs automatically; panel reads `iNoti is monitoring this class. Open the notification window for visual alerts.`     |
-| Authorized instructor opens a new poll from waiting with the window closed | Exactly one sound plays; no window opens; no page navigation or fallback alert                                                   |
-| Open the window, then a new poll from waiting                              | Exactly one sound and one visual alert with the correct local detection time                                                     |
-| Duplicate hashchange + webNavigation reports for one transition            | One sound and one alert update total                                                                                             |
-| Stay on the same active poll                                               | No repeat sound, alert, window, resize, or timer dismissal                                                                       |
-| Poll ends/submitted/results route or waiting                               | No sound; an open window shows Question Ended with its local end-detection time, then returns to waiting about two minutes later |
-| Next closed/waiting to active transition                                   | Fresh sound and, if open, a fresh alert in the same window                                                                       |
-| Initial load/refresh on an active poll                                     | No sound and no fake new question; the panel offers Open on-screen overlay                                                     |
-| Course overview before class starts                                         | Watching widget reads **No active session. iNoti is watching and will alert you.** with no window button; hides while the Join prompt is visible |
-| Instructor starts class while on course overview (window closed)           | Exactly one sound for the visible Join prompt; no window opens; watching widget hides; question monitoring panel stays as before |
-| Join prompt becomes visible with the window open                           | One **Class started!** alert with local detection time and no question actions; returns to waiting after about two minutes        |
-| Join prompt stays visible or the page is refreshed after baseline          | No repeated class-start sound or alert, and no extra Join click                                                               |
-| **Auto join class** on; Join prompt appears after baseline                 | One click on Join for that prompt, plus the normal class-start sound/alert; repeated mutations do not click again            |
-| **Auto join class** off (default); Join prompt appears                    | No Join click; sound and alert behave as before                                                                                 |
-| Toggle **Auto join class** while the iClicker page stays open             | The next accepted Join prompt follows the new setting without reloading the page                                                |
-| Join prompt already visible at page ready with **Auto join class** on      | No Join click and no alert (baseline)                                                                                           |
-| **Random answer** off (default); new question                                   | No answer choice is clicked                                                                                                      |
-| **Random answer** on; new question with choices                                 | One enabled, visible choice is clicked once; repeated mutations do not click again; logs carry only a boolean click decision      |
-| **Random answer** on; buttons render after the route change                     | One click when the buttons appear; no polling or reload                                                                            |
-| **Random answer** on; question already active at page load or already answered | No click (baseline or selected choice)                                                                                            |
-| Toggle **Random answer** off while waiting, then the next question              | Pending choice is not clicked; the next enabled question follows the setting                                                       |
-| Open the window during an already-active question                          | No sound replay and no retroactive alert; the window starts idle                                                                 |
-| Close the window (panel or title bar)                                      | Only the window closes; monitoring continues; next new question still sounds                                                     |
-| Reopen the window                                                          | No sound merely because it opened                                                                                                |
-| Disable **Play sound** while monitoring stays active                       | No sound; monitoring and visual alerts continue; no offscreen audio document is created                                          |
-| Re-enable **Play sound**                                                   | The next new question plays a sound again                                                                                        |
-| Unsupported/home/quiz route                                                | No monitoring panel, question alert, or sound                                                                                    |
-| Leave supported session/change class                                       | Old window closes; the old session stops alerting; unsupported pages hide the control                                            |
-| Navigate away while the window is opening                                  | Late opened window is closed                                                                                                     |
-| Full refresh/close opener                                                  | Window closes; monitoring resumes automatically for a supported route after the page loads                                       |
-| Back/forward cache restoration                                             | Fresh route baseline, no duplicate active alert or sound                                                                         |
-| Missing API (controlled unsupported environment)                           | Clear unavailable window state; monitoring and sound continue without a visual window                                            |
-| Request denied/fails                                                       | Visible retry state; another explicit click can retry                                                                            |
-| Extension/worker restart                                                   | Worker listeners return; offscreen audio is recreated on demand when the next sound is requested                                 |
-| Switch Chrome tabs with iClicker in the background, then a new poll        | Record whether exactly one sound plays; PiP (if open) remains visible                                                            |
-| Minimize Chrome, then a new poll                                           | Record whether exactly one sound plays through the backgrounded tab                                                              |
-| Use another desktop application, then a new poll                           | Record whether exactly one sound plays                                                                                           |
-| Memory Saver, background freeze/discard, reconnect                         | Record missed updates/closure and whether a frozen/discarded page still alerts; no reliability guarantee or discard override     |
-
-Also test Chrome Memory Saver/discard separately: a discarded or fully frozen iClicker page may not run the content script at all and must not be conflated with an ordinary background tab.
-
-Check both PiP states at normal and increased display scaling, keyboard focus, live-region announcement, and site CSP/style compatibility. PiP is a same-origin web-platform window accessed from the isolated content script: confirm requestWindow and DOM access in this exact extension context. Do not substitute a console call in the main world for this check.
+| Scenario | Expected behavior or measurement |
+| --- | --- |
+| Open course overview before class | The waiting widget appears without an overlay launcher while Join is hidden. The widget disappears when the prompt appears. |
+| Show Join after the baseline | One class-start alert. A visible prompt at baseline stays silent. Repeated mutations while visible stay silent. Hide and show again to test a second start. |
+| Toggle **Auto join class** | Off means no action. On attempts one click for a new visible prompt with an enabled button. Check whether the site actually joins. |
+| Enter a waiting class, then start a poll | One sound with the overlay closed. Repeat with an open overlay and check both outputs. No poll should open a new window. |
+| Deliver the same transition through both navigation sources | One accepted question. A steady active route does not trigger another event. Test rapid, distinct transitions separately. |
+| Load or refresh on an active poll | No retroactive sound, answer click or active overlay. Opening the overlay starts idle. |
+| Click **Go to Question** from another app | The original tab gains focus and PiP stays open. No navigation, timer reset or answer click. |
+| Click **Answered** | Pulse and audio stop. The timer continues with the original timestamp. No answer is submitted by this button. |
+| End the displayed question or return to waiting | Audio stops. The open overlay shows the end time, then returns to waiting after about two minutes. A new poll cancels that timeout. |
+| Reveal results immediately or after a delay | Check correct, incorrect, no key and missing markup. No invented answer or stale result. Closing the overlay or starting another question ends the watch. |
+| Enable **Random answer** in a test class | At most one eligible choice is clicked for a new poll, including late-rendered choices. Check selected, disabled, hidden and stale buttons. Turning it off cancels pending work. Verify site acceptance separately. |
+| Close PiP from its title bar and reopen | Sound monitoring continues. No replay on reopen. A pending open that finishes after leaving the class is closed. |
+| Change class, visit an unsupported route or leave the page | The previous alert stops and PiP closes. A restored page takes fresh baselines. Quiz routes do not trigger poll alerts. |
+| Suspend and restart the worker | The tab keeps its baseline. The next valid alert can recreate the audio document. Check failures before a content receiver is ready. |
+| Background the tab, switch apps, then minimize Chrome | Test each condition separately. Record missed, late or duplicate sounds and overlay visibility. |
+| Freeze, discard, reconnect or use Memory Saver | Record missed transitions and recovery. No replay is guaranteed while the document cannot run. |
+| Open a second class tab for a diagnostic check | Record duplicate alerts or one tab interrupting audio. Only single-tab use is supported. |
 
 ## Diagnosis
 
-Enable Info logs in student-page, service-worker, and offscreen DevTools, filtered by [iNoti]. Expected stages: content loaded/baseline; worker history/fragment observed -> forwarding -> delivered; content navigation update with normalized states and eligibility; on a new question `new question accepted` -> `sound requested` -> worker `new question accepted by content` -> `sound playback requested` (or `sound disabled`), with the offscreen document logging playback; panel control shown -> Open on-screen overlay -> PiP opened -> idle -> (if open) question active -> idle -> closed, while monitoring stays active throughout.
+Filter the student page, worker, tester and offscreen consoles by `[iNoti]`. The debug switch is in `src/shared/logging.ts`. Use sanitized local notes in `dev-testing/logs/`.
 
-A route candidate that is not a same-class waiting/closed-to-active transition intentionally produces no alert or sound. If the window fails to open, inspect the safe failure category and browser API availability/user activation. If sound is missing, check the popup `soundEnabled` value, worker `sound disabled`/`sound preference read failed`, offscreen creation, and `audio.play()` rejection. If a route update is missing, check permission, exact top-frame origin, originating document target, and receiver acknowledgement. A successful mock, build, or forwarding acknowledgement does not establish visual rendering or audible output. No arbitrary exceptions, URLs, IDs, question text, or answers belong in shared evidence. DEBUG in the shared logger silences diagnostics on rebuild.
+- **No panel.** Check the extension version and site access, refresh the student page and look for `loaded` and `baseline state`. A first state of `UNSUPPORTED` can precede the application loading.
+- **No new question.** Compare worker history/fragment events with `navigation update received` and `new question accepted` in the tab. Verify the previous route and class match the transition rules without copying raw URLs.
+- **No sound.** Check mute, output device, volume, the worker’s preference read and the offscreen player. A logged request alone cannot establish audible output.
+- **No overlay.** Open it from the panel on a class page before the next poll. Check feature availability, user activation and opener lifetime.
 
-## Verification status
+## Verification record
 
-Monitoring/PiP separation + sound: `npm run check` passed lint, type-check, 132 tests across twelve files, and all five production builds. Artifact inspection confirmed `dist/offscreen/offscreen.{html,js}`, `dist/assets/sounds/default.wav`, the three-permission manifest, and no source maps, generation scripts, or legacy alert delivery in source/bundles. Background/minimized audio, actual playback, Memory Saver/discard, and authenticated iClicker detection were not run: the environment has no connected browser or authenticated class session, and the development tester does not produce real audio output evidence. The intended background/minimized behavior has not been verified and must not be documented as reliable until it is.
+On December 30, 2026, revision `e7ac5fd` passed lint, type-checking, 303 tests across 20 files and all five builds. Both local builds contained seven matching WAVs. The Chrome tester listed all seven, retained a saved Prism choice and showed **Chime (Default)**. The earlier five-sound addition was exercised through the popup and tester. These checks do not establish live class behavior.
 
-Pulse preference update: `npm run check` passed lint, type-check, all 92 tests across nine files, and all four production builds. Initial sandbox execution hit Vite `spawn EPERM`; the approved run with process access passed. Browser inventory exposed no connected browsers or native apps, so animation, reduced-motion, real popup/PiP synchronization, and authenticated iClicker checks were not run.
+Earlier build-specific records are preserved in the [previous testing notes](https://github.com/gwan-kib/iNoti/blob/e7ac5fd51ef689e79127e717c275d718c27613c7/docs/TESTING.md). Live class, minimized playback, reconnect and cross-platform cases remain open until a dated result is recorded.
 
-The migration has local automated verification on Windows with Node 22.17.1 and npm 11.12.1. On 2026-09-23, npm run lint, npm run typecheck, npm test (74 tests across five files), npm run build, and npm run check all passed. Artifact inspection confirmed the exact four-file package, narrow permissions/site match, Chrome 123 minimum, and no legacy alert delivery in source/bundles. Relative documentation links and whitespace were checked. Initial sandboxed Vite execution hit spawn EPERM; validation was rerun with the required process access. A nested local .kilo worktree initially confused lint discovery; configuration now isolates this checkout without changing that worktree.
+## Release checklist
 
-No real Chrome/iClicker PiP matrix rows were run in that implementation session. No authenticated, controlled instructor/student poll session was supplied for live transition verification. Cross-application/minimize visibility, actual content-script API access, layout, and background behavior remain manual checks. Earlier owner evidence established injection/worker startup but missed hashchange navigation on a prior build; it does not verify this migration. The development tester is also not a substitute for these checks. The current dev-tester/popup change still requires a fresh `npm run check`, unpacked-build inspection, and browser smoke test after this commit; hosted CI should be checked separately.
-
-## Random answer verification status
-
-`npm run check` passed lint, type-check, 285 tests across twenty files, and all five production builds. Automated tests cover the choice detector, deterministic random draw mapping and clamping, fail-closed cases (absent markup, already selected, disabled, aria-disabled, hidden, non-visible), the random-answer preference and popup binding, and monitor lifecycle (off by default, one click per accepted question, late-rendered buttons, answered skip, baseline skip, live toggle and pending cancel, stop on question end, leaving the class, and `pagehide`). Live iClicker button timing, whether iClicker records the clicked option as a submitted answer, and the updated popup layout were not verified because this environment has no connected browser or authenticated class session.
-
-## Deferred work
-
-Saving the panel position across reloads, keyboard panel movement, quiz support, cross-tab identity/deduplication, history, stacking, progress, auto-dismiss, session storage, telemetry, polling, DOM observation beyond the owner-authorized Join prompt (D019), question-result element (D021), and answer-choice element (D022), and network interception remain absent. Recovery, background/minimized audio verification, and full release evidence remain future work.
-
-## Compact PiP redesign
-
-Check every overlay state at 18rem by 8rem, at Chrome-clamped sizes, in narrower windows, and with increased fonts. Check that the logo and concentric-circle button stay in opposite corners. Idle has a green dot and Keep iClicker open. Active and answered states show a centered elapsed timer with Started at underneath in hours and minutes. Check that class-start alerts use the same short format and the elapsed timer still counts seconds. Confirm long timers, local 12/24-hour times, both action buttons, the class-start message, and all ended results fit. Check keyboard focus, pulse on/off, and reduced motion.
-
-Browser layout and live iClicker verification remain pending: the browser inventory for this redesign returned no connected browsers or apps, and no authenticated class session is available.
-
-Redesign automated verification: `npm run check` passed lint, type-check, all 102 tests, and all four builds. The previous SVG assets have since been replaced by a Google Fonts stylesheet link.
-
-Tester controls: click Idle from both active and ended; both views should return to waiting without closing PiP, and the next New Question should work. Toggle Pulse new-question background before/after opening PiP, stop/reopen, and verify both views retain the selection. Reload resets the override to the saved preference (or enabled on localhost). System reduced motion still prevents animation. Automated tester wiring covers idle transitions and pulse propagation; browser verification remains pending.
-
-Verify the rounded Material Symbols concentric circles (`circle_circle`) in the overlay and preview, plus the PiP icon (`picture_in_picture_alt`) beside **Open on-screen overlay** in the monitoring panel. Check the popup, panel, and overlay font links and confirm that the controls remain usable if the icon font cannot load.
-
-Monitoring panel layout: verify a 16rem wide by 12rem tall panel vertically centered 3rem from the right edge on a supported iClicker route. Confirm the brand row is pinned to the top, the button is anchored to the bottom, and the explanation centers vertically in the remaining space across all copy lengths. Check the Open on-screen overlay, opening, retry, unsupported, and unmonitored labels and their matching explanation text, keyboard focus, and increased root font sizes. Confirm the button is removed entirely while the window is open, so the window's title bar is the only close control. Automated tests cover each explanation and its `data-state`; confirm the copy carries no raw errors or page data. At widths at or below 21.5rem, confirm the 0.75rem right inset keeps it visible. Only the panel should intercept clicks. Drag the panel by its brand row and confirm it follows the pointer, stays fully inside the viewport at every edge, the Settings button still works, and the position resets on reload. This placement still needs browser verification; no connected browser or authenticated session is available.
-
-Verify the monitoring copy states that iNoti is monitoring independently and that the button only opens/closes the visual window. Route detection and the requirement to open the window for visual notifications are unchanged; sound does not require the window.
-
-## Class-start alert verification status
-
-`npm run check` passed lint, type-check, 245 tests across seventeen files, and all five production builds. Automated tests cover the join-prompt detector, baseline and BFCache lifecycle, single alert per visibility change, sound message, PiP `Class started!` state with timeout, the overview watching widget, the auto-join preference and popup binding, a single Join click per accepted prompt appearance, panel drag with viewport clamping, volume and repeat-alert preferences, repeated offscreen playback, `STOP_SOUND` handling, and repeat stops on answer, question end, leaving the class, and turning sound or repeat off. Live iClicker class-start prompt timing, actual audio and volume, repeat timing, visual layout, dragging in a real page, and whether iClicker accepts a scripted Join click were not verified because no connected browser or authenticated class session is available.
-
-## Popup appearance
-
-Check that the toolbar popup keeps the iNoti logo, title, and separate LinkedIn and GitHub links. Confirm Sound alerts groups the sound selector, Play button, volume slider with percentage, and repeat switch. Verify there is no pulse control in the popup and Auto join class has no subtitle. Sound alerts defaults to on. Repeat until answered, Auto join class, and Random answer default to off. Check keyboard navigation, saved values after reopening, failure messages, and layout at increased scaling.
-
-Popup restyle automated verification: `npm run check` passed lint, type-check, all 145 tests across 13 files, and all five production builds. The initial sandbox run hit Vite's process-spawn restriction; the run with process access passed.
-
-## Monitoring panel settings badge
-
-On unpacked Chrome 127+, verify the logo/name align left and Settings aligns right, Tab reaches the badge, and Enter/Space opens the actual toolbar popup in the same browser window. Verify saved preferences there, and confirm the monitoring/window toggle still works independently. Test a rejected popup request (including Chrome 123-126) and the localhost tester for visible toolbar-icon guidance without navigation or stopping monitoring. Automated tests cover the request, sender validation, popup acknowledgement/failure, and independent panel action. Browser verification remains pending because this session has no connected browser.
-
-Popup dismissal regression: open Settings from the panel, then click the same badge to dismiss it. Confirm no fallback message appears and the popup stays closed; click again to reopen. Repeat with Escape and outside-click dismissal and in two browser windows. Automated coverage verifies an existing popup context skips openPopup without reporting failure; native dismissal timing remains unverified because no browser is connected.
-
-Settings icon: verify the rounded settings gear loads in the panel, its accessible name says Settings and hovering shows no tooltip, and keyboard activation still opens preferences. The owner document loads the subsetted Google Fonts stylesheet with no-referrer while glyph styles remain isolated in the shadow root. Browser font rendering remains pending.
-
-Settings error dismissal: after a failed open, activate the close symbol beside the guidance with mouse or keyboard. Confirm the message disappears, focus returns to Settings, and a later failed attempt shows it again. Neither icon should have a tooltip.
+- [ ] Run the checks on the candidate commit and inspect CI.
+- [ ] Verify the exact distribution archive in a clean Chrome profile. Extract it and select the directory containing `manifest.json`.
+- [ ] Run the relevant live checks. Document failures, missing coverage and platform limits.
+- [ ] Review permissions, bundled assets, debug settings, popup tester visibility, privacy disclosures and release notes.
+- [ ] Verify the public listing and ZIP link independently. Match the student instructions to what each download actually contains.

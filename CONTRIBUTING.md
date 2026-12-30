@@ -1,90 +1,55 @@
-# Contributing
+# Contributing to iNoti
 
-Start with [README.md](README.md) to see what iNoti does and [AGENTS.md](AGENTS.md) for implementation constraints.
+For a ready-to-use download, see [Install iNoti](README.md#install-inoti). This guide covers the code on `main`. The [changelog](CHANGELOG.md) explains how it differs from the Chrome Web Store and the packaged ZIP.
 
-## Solo development workflow
+## Build and check the extension
 
-1. Pick one focused improvement or bug fix, or propose one. No individual issue is required. Keep the change scoped and do not expand the extension's behavior without the project owner's agreement.
-2. Work directly on `main` by default. Use a separate branch or PR only when useful for an experiment, a larger change, or collaboration; neither is required for every feature.
-3. Implement one focused change. Ground detector changes in evidence and add or update relevant tests and fixtures before notification polish.
-4. Run `npm run check` before committing a completed code change, plus applicable browser checks. Review the diff and update affected documentation with the code.
-5. Commit a coherent, working checkpoint with a descriptive message, such as `feat: detect answerable question state` or `test: add duplicate-question fixtures`. Include documentation updates in the same commit where practical.
+Use Node.js 22.13 or newer within 22.x and npm 10 or 11. The Node version is set in `.nvmrc`. Check your versions with `node --version` and `npm --version`.
 
-Issues, feature branches, PRs, and branch protection are optional for solo development. The PR template is available if a PR is useful. CI is configured to automate checks on pushes to `main` and PRs targeting `main`; it does not require a branch-and-merge workflow. Local checks remain the immediate validation step.
-
-## Setup and required checks
-
-Use Node.js 22 (22.13.0 or newer within the 22.x line) and npm 10 or 11. `.nvmrc` selects Node 22 locally and in CI; `package.json` declares the supported ranges. With an nvm-compatible version manager, select the version using `.nvmrc`; otherwise install Node 22 directly. Check `node --version` and `npm --version` before installation.
-
-```bash
+```sh
 git clone https://github.com/gwan-kib/iNoti.git
 cd iNoti
 npm ci
 npm run check
 ```
 
-Use `npm ci` for reproducible installation from `package-lock.json`. Use `npm install` when intentionally updating dependencies and commit the resulting manifest and lockfile together. Direct development dependencies are pinned; there are no runtime dependencies.
+| Command | What it checks |
+| --- | --- |
+| `npm run lint` | ESLint, with warnings treated as failures |
+| `npm run typecheck` | TypeScript without emitting files |
+| `npm test` | One Vitest run using synthetic fixtures and mocked Chrome APIs |
+| `npm run build` | Five production builds in `dist/` |
+| `npm run check` | All four steps in order, stopping on failure |
+| `npm run dev` | Local UI preview with hot reload |
 
-| Command             | Purpose                                                                                   |
-| ------------------- | ----------------------------------------------------------------------------------------- |
-| `npm run dev`       | Local hot-reloading UI tester at http://127.0.0.1:5173/src/dev-testing/index.html         |
-| `npm run lint`      | ESLint recommended JavaScript and TypeScript rules; warnings fail the check               |
-| `npm run typecheck` | Strict TypeScript validation without emitting files                                       |
-| `npm test`          | Vitest single run of route, transition, messaging, PiP, and development-tool wiring tests |
-| `npm run build`     | Vite production build into `dist/`                                                        |
-| `npm run check`     | Lint, type-check, tests, then build; stops on failure                                     |
+Use `npm ci` for the locked dependencies. When changing dependencies, commit both package files. Keep generated `dist/` and `node_modules/` out of Git. CI runs the four checks on pushes to `main` and PRs targeting it. Check the Actions run separately.
 
-Lint and type-checking cover configuration, source, and tests. Strict TypeScript includes DOM and Chrome API types. Chrome APIs are mocked at component boundaries in tests; no runtime dependency or UI framework is needed.
+## Choose a test environment
 
-Vite builds an unpacked MV3 extension into `dist/`: the manifest/icon, content and worker bundles, a notification window with a pulse toggle, a toolbar popup with sound and class preferences, a development-test page, and the offscreen audio document. Five standalone IIFE builds run in sequence; the content build clears output and copies the whole `assets/sounds/` directory, later builds preserve it, and the popup/tester/offscreen builds copy their local HTML/CSS. The production PiP DOM/styles remain bundled into content.js; the dev tester reuses the same PiP controller/view code in its own bundle. Generated output and dependencies are ignored by Git. The manifest requires desktop Chrome 123 for Document PiP opener focusing, with runtime feature detection; this minimum is not inferred from ES2022.
+**Layout and styles.** Run `npm run dev` and open [the local tester](http://127.0.0.1:5173/src/dev-testing/index.html). The page includes the popup, panel and overlay previews. CSS updates in place. A script or HTML reload may require another **Open PiP** click. Stop Vite with Ctrl+C.
 
-Vitest has real application tests with no no-tests allowance. Synthetic checks establish route policy, monitoring lifecycle, mocked PiP opening, DOM rendering, and safe logging; they do not establish authenticated iClicker compatibility or always-on-top visibility. Test discovery is scoped to tests/ and lint excludes the local .kilo worktree directory so unrelated nested checkouts are not validated as this package.
+**Real settings and audio.** After the build, open `chrome://extensions` in desktop Chrome 123+, enable **Developer mode**, choose **Load unpacked** and select `dist/`. Disable any other iNoti copy in that profile. Check the extension card for errors. Follow the [tester guide](dev-testing/README.md) to open the extension page. The popup shortcut is disabled by default.
 
-CI uses the same Node line, `npm ci`, and the four individual validation scripts with npm caching. Hosted CI results must be checked after pushing; local success does not establish a successful GitHub Actions run.
+**Live detection.** Reload the unpacked extension after each rebuild, then refresh the student and tester tabs. Use one signed-in [iClicker Student](https://student.iclicker.com/) tab and a controlled class. Start on the waiting screen. A poll already active at page load establishes a baseline. Run the [browser checks](docs/TESTING.md) before claiming live compatibility.
 
-## Hot-reloading UI development
+## Working on a change
 
-Run `npm run dev` once and leave the terminal running. Vite opens the local tester at http://127.0.0.1:5173/src/dev-testing/index.html. Save source edits to see updates without rebuilding: tester CSS updates directly, PiP CSS updates in the inline preview and any open PiP window, and monitoring-panel CSS updates in the mock panel while preserving their current state. The tester also embeds a live **Popup preview** frame served from `src/popup/`, so popup HTML/CSS/script edits reload that frame too. Other HTML and TypeScript changes reload the tester; click **Open PiP** again if needed. Stop the server with Ctrl+C.
+The solo workflow uses `main` by default. Issues, branches and PRs are optional. Inspect the working tree, keep each change focused and preserve other work. Explain non-obvious timing, lifecycle and deduplication decisions in comments. Run `npm run check` for code changes and record what you actually tested.
 
-This local tester uses the shared production PiP view/controller but does not load the extension worker or iClicker content script. It needs no extension permissions. Use `npm run build`, reload the unpacked extension, and refresh iClicker for actual extension behavior. Production builds contain no development server or hot-reload client.
+| If you change… | Update these documents |
+| --- | --- |
+| Student setup or features | [README](README.md) and [changelog](CHANGELOG.md), distinguishing packaged and unreleased features |
+| Build, dependencies or fixtures | This guide, [testing](docs/TESTING.md) and the [tester guide](dev-testing/README.md) as applicable |
+| Components, messages or state | [Architecture](docs/ARCHITECTURE.md) and [decisions](docs/DECISIONS.md) |
+| Routes, selectors, deduplication or recovery | [Detection](docs/DETECTION_STRATEGY.md), fixtures and browser checks |
+| Permissions, hosts or data handling | Manifest, [privacy policy](docs/PRIVACY.md), decisions, and any affected student instructions |
 
-## Load unpacked for development
+Document the need for new access and the narrower alternatives considered. Use synthetic evidence. Keep real class identifiers, answers, credentials and raw page captures out of the repository and issue tracker. Save sanitized local notes in `dev-testing/logs/`. For documentation changes, check links, labels, build availability and `git diff --check`.
 
-1. Run `npm run build`.
-2. Open `chrome://extensions` in Chrome and enable **Developer mode**.
-3. Choose **Load unpacked** and select this checkout's `dist/` directory.
-4. Confirm the updated build has `webNavigation`, `storage`, and `offscreen` permissions enabled, check the iNoti card for errors, and inspect the service worker for startup errors.
-5. For UI-only testing, click the iNoti toolbar icon and choose **Dev testing**. The extension-owned tab can preview idle/question states, open the same Document PiP surface, and exercise the production sound request without an iClicker class. That popup button is gated by `DEV_TESTING_ENABLED` in `src/shared/dev-settings.ts`; set it to `false` to remove the button from the popup entirely.
-6. For live detection testing, open or refresh `https://student.iclicker.com/` so the static content script starts. Use a single tab and join a supported class page; monitoring starts automatically and sound is played on each new question. The notification window is optional and does not control monitoring.
-7. After code changes, rebuild, reload iNoti on the extensions page, and refresh any student or dev-tester tabs. Loading while already on a poll intentionally produces no alert.
+## Before updating a download
 
-Follow the manual scenarios in docs/TESTING.md and record browser/OS versions and actual results. The unpacked build used for development is not the published package; no live-session verification is implied by a successful build. For documentation-only changes, inspect text, relative links, required files, consistency, and whitespace.
+1. Compare the manifest, both package files, the packaged ZIP and the public listing. The version number alone cannot identify an unreleased build.
+2. Run the [release checks](docs/TESTING.md#release-checklist) on the actual package. The ZIP must open directly to `manifest.json` and the compiled files.
+3. Once the package is available, update the direct link, version, button names and feature list in the README and changelog. Check the link while signed out. A push to `main` leaves both the ZIP and the Chrome Web Store listing unchanged unless they are updated separately.
 
-For diagnosis, open the student page's DevTools console and the extension service-worker console before starting an instructor poll. Enable Info-level console messages and filter by `[iNoti]`. Look for [iNoti][pip] open, state, close, and failure events in the content context. The dev tester also writes `[iNoti][dev]` events and mirrors them in its on-page event log. `src/shared/logging.ts` has a single `DEBUG` constant, currently enabled for this testing phase; set it to false and rebuild to silence production diagnostic output. Logs deliberately omit raw URLs, UUIDs, payloads, and unrecognized error text. If you save local captures, put them under `dev-testing/logs/`; that directory is ignored except for its placeholder. See docs/TESTING.md for expected log stages.
-
-Join a class after the page refresh: initial `UNSUPPORTED` is expected before SPA initialization. Look for worker `webNavigation history update observed` or `webNavigation fragment update observed`, forwarding/delivery logs, and content `navigation update received` with source `webNavigation` or `hashchange`. `UNSUPPORTED` to `WAITING` sets the baseline; a later same-class `QUESTION_ACTIVE` should log `new question accepted` once, request sound once, and (if open) change the PiP to its alert state once. Check the worker for `sound playback requested` or `sound disabled` and the offscreen document for playback. Injection was verified in the owner's Chrome test; this updated end-to-end flow still needs live verification.
-
-See [testing](docs/TESTING.md) for fixture requirements, browser scenarios, and release evidence.
-
-## Documentation maintenance matrix
-
-README.md is primarily for users, with links to technical documentation near the end. Keep developer workflow, setup, architecture, and implementation details here or in docs/. Move useful technical content to its appropriate document when simplifying the README.
-
-| Change                                         | Required updates                                                                                         |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Developer setup command, dependency, or build  | CONTRIBUTING.md; docs/TESTING.md for check changes; README.md only if user installation or usage changes |
-| Component responsibility or message flow       | docs/ARCHITECTURE.md                                                                                     |
-| Selector, state signal, fingerprint, or dedupe | docs/DETECTION_STRATEGY.md and detection tests/fixtures                                                  |
-| Permission or host access                      | Manifest when present, README.md, docs/PRIVACY.md, and docs/DECISIONS.md                                 |
-| Harness, fixture, mock, or manual verification | docs/TESTING.md                                                                                          |
-| User-facing behavior or setting                | README.md; CHANGELOG.md for user-visible release changes                                                 |
-| Production limitation                          | README limitations/troubleshooting and the relevant technical document                                   |
-| No documentation impact                        | No extra paperwork; if using a PR, mark documentation not applicable and explain why                     |
-
-Repository documentation is the maintained source of truth. Do not leave corrected behavior only in an external document.
-
-## Fixtures, comments, and privacy
-
-Use synthetic or carefully sanitized evidence; never commit captured student data, live session identifiers, credentials, or unnecessary production-page dumps. Describe a signal's meaning and fragility without retaining private content. Logs must omit answer content and unnecessary session data.
-
-Comments should explain non-obvious choices, browser lifecycle behavior, dedupe guarantees, fragile selectors, and workarounds. Permission additions require a written need and review of narrower alternatives. See [privacy](docs/PRIVACY.md) and [decisions](docs/DECISIONS.md).
+See [AGENTS.md](AGENTS.md) for project conventions and [the pull request template](.github/pull_request_template.md) for optional review notes.

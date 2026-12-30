@@ -1,103 +1,39 @@
 <p align="center">
-  <img src="assets/inoti-logo.png" alt="iNoti logo" width="120" />
+  <img src="assets/inoti-logo.png" alt="iNoti logo" width="96" />
 </p>
 
 <h1 align="center">iNoti</h1>
 
-iNoti is a Chrome extension that tells you the moment a new iClicker question opens or your instructor starts class, so you don't miss it while you're looking at another tab or window. It watches the iClicker page you already have open, plays a short sound when a new poll appears or the class-start Join prompt becomes visible, and can show an optional always-on-top notification window with the detected time, a live elapsed timer, and a shortcut back to your iClicker tab.
+iNoti is a Chrome extension that alerts you when a new iClicker question opens. Hear a sound or keep a floating timer above your notes while you work in another tab.
 
-> **Install from the Chrome Web Store** — _link coming soon._
->
-> Until the listing is live, you can build and load iNoti as an unpacked extension. See [Contributing](CONTRIBUTING.md) for the build commands.
+## Install iNoti
 
-## Why iNoti
+Use Chrome 123 or newer on a computer. Pick one method to avoid duplicate alerts.
 
-iClicker questions open inside the class page, but you may be reading notes, a textbook, or another window when they appear. By the time you switch back, the poll may already be closed. iNoti runs quietly alongside the iClicker tab and alerts you as soon as a question starts.
+### Chrome Web Store · easiest setup
 
-## Features
+[Open iNoti 0.1.0 in the Chrome Web Store](https://chromewebstore.google.com/detail/inoti/knggcddpmnhfnlljnkfaabepamoedogg), click **Add to Chrome**, then **Add extension**.
 
-- **Automatic monitoring.** While a supported iClicker class tab is open, iNoti starts monitoring by itself. There is no start button.
-- **Class-start alert.** When your instructor starts class, iClicker shows a "Your instructor started class." Join prompt on the course page. iNoti watches for that prompt and plays the selected sound and, if the notification window is open, shows a **Class started!** alert.
-- **Auto join class.** Turn on **Auto join class** in the popup and iNoti clicks the Join button once when the prompt appears. It is off by default.
-- **Random answer.** Turn on **Random answer** in the popup and iNoti clicks one randomly chosen option once when a new question appears. It reads no question or choice text, never clicks an already answered question, and is off by default.
-- **Sound alerts.** A short chime plays for each new question. Choose from seven sounds, set the volume, preview the sound, and turn on **Repeat until answered** to replay the chime until you click **Answered**, the question ends, or you leave the class page.
-- **Optional notification window.** The always-on-top overlay shows **New question** with a large elapsed timer, the local start time in hours and minutes underneath, and **Go to Question** and **Answered** buttons. The start time is when iNoti first detected the question. **Answered** stops the alert sound and keeps the window on the question: it shows **Question still ongoing** with the elapsed timer until the question ends. It is optional: monitoring and sound keep working when it is closed.
-- **Question-ended notice and results.** When a question closes, the window shows the local end time. If the notification window is open and iClicker shows results for that question, the window also shows your answer, the correct answer when one is shown, and **Correct** or **Incorrect**. The window returns to waiting about two minutes later.
-- **Alert animation.** Use the concentric-circle button in the top right of the notification window to switch between a pulsing alert (purple button) and a solid background (gray icon). System reduced-motion settings are respected.
+### GitHub · includes class-start alerts
 
-## Installation
+1. [Download iNoti 0.1.1](https://github.com/gwan-kib/iNoti/raw/refs/heads/main/inoti-0.1.1.zip). No coding required.
+2. On Windows, right-click the ZIP and choose **Extract All**. On Mac, double-click it. Keep the extracted folder somewhere permanent.
+3. Type `chrome://extensions` into Chrome’s address bar and press Enter.
+4. Turn on **Developer mode**, click **Load unpacked**, and select the folder containing `manifest.json`.
 
-iNoti requires desktop Chrome 123 or newer.
+## Before class
 
-- **Chrome Web Store:** link coming soon.
-- **Unpacked build:** build the extension and load its `dist/` folder from `chrome://extensions` with Developer mode enabled. Build steps are in [CONTRIBUTING.md](CONTRIBUTING.md).
+1. Open or refresh [iClicker Student](https://student.iclicker.com/), sign in and join your class.
+2. **Keep one iClicker tab open.** Alerts start automatically with the next question.
+3. Click the puzzle piece in Chrome’s toolbar, then **iNoti**. Choose a sound and click **Test sound**.
 
-## Using iNoti
+## During class
 
-1. Open `https://student.iclicker.com` and sign in. When your instructor starts class and the Join prompt appears, iNoti plays the selected sound and, if the notification window is open, shows **Class started!**. Join the class in iClicker as usual, or turn on **Auto join class** in the popup to click Join for you.
-2. When the class moves to a new question, iNoti plays the selected sound. If the notification window is open, it also shows the alert.
-3. To add the visual alert, click **Open on-screen overlay** in the on-page panel. Drag the panel by its top bar to move it anywhere in the tab. Close the window from its own title bar whenever you like; monitoring, the sound, and the panel continue.
-4. Answer questions in iClicker as usual. During an active alert, **Go to Question** focuses your iClicker tab without closing the window. **Answered** stops the alert sound and shows that the question is still ongoing; when the question ends, the window shows your answer and the correct answer when iClicker shows them.
-5. Open the iNoti toolbar icon (or the Settings gear in the panel on Chrome 127+) to change your preferences.
+- **Sound alerts** work even with the floating window closed. You can mute alerts or turn off the pulsing background in the toolbar.
+- In your iClicker class, click **Open notification window** to see the start time and a running timer. **Go to Question** takes you back to iClicker.
+- **Answered** dismisses the alert. You still submit your answer in iClicker.
+- **Class-start alerts** in the GitHub ZIP play a sound when **Join** appears on the course page.
 
-## Settings
+[Features in development](CHANGELOG.md#unreleased) include seven sounds, volume and repeat controls, a movable panel, answer results, auto join and optional random answers.
 
-Use the pulse button in the notification window to control animation. The other controls are in the toolbar popup.
-
-| Setting                    | Default | What it does                                                                                     |
-| -------------------------- | ------- | ------------------------------------------------------------------------------------------------ |
-| **Pulse background**       | On      | Animates the alert background; turn it off for a solid background. Reduced motion also disables it. |
-| **Sound alerts**           | On      | Plays a chime for each new question. Turning it off keeps monitoring and visual alerts working.  |
-| **Volume**                 | 100%    | Sets the alert and preview sound volume. Range 0% to 100%.                                       |
-| **Repeat until answered**  | Off     | Replays the sound every 5 seconds until you click **Answered** in the notification window, the question ends, or you leave the class page. Class starts play once. |
-| **Sound**                  | Chime   | Choose Chime, Aura, Prism, Dewdrop, Halo, Silver, or Skip. |
-| **Auto join class**        | Off     | Clicks Join once when the class-start Join prompt becomes visible. You must still be signed in.  |
-| **Random answer**          | Off     | Clicks one randomly chosen option once when a new iClicker question appears.                     |
-| **Play**                   | —     | Previews the selected sound at the chosen volume, even when alerts are muted.                    |
-
-Preferences are saved on this device and apply immediately.
-
-## Permissions
-
-iNoti requests only what it needs:
-
-- **Site access** to `https://student.iclicker.com/*` and nothing else.
-- **`webNavigation`** to observe iClicker's in-page route changes so new questions can be detected.
-- **`storage`** to save your local preferences.
-- **`offscreen`** to play the bundled notification sound.
-
-It does not request `tabs`, `scripting`, `webRequest`, or broad host access. See [Privacy](docs/PRIVACY.md).
-
-## Privacy
-
-iNoti reads only iClicker URL/hash routes to recognize when a question starts, and checks only whether iClicker's class-start Join prompt element is visible. If you turn on **Auto join class**, it clicks that prompt's Join button once per class start. If you turn on **Random answer**, it clicks one randomly chosen multiple-choice button once per new question without reading the question or choice text. When a displayed question ends and the notification window is open, iNoti reads iClicker's question-result element locally to show your answer and the correct answer in that window; it does not store, log, or send that text. It never reads question text or answer choices, never stores your answers, grades, or unrelated browsing, and does not submit answers unless you turn on **Random answer**. Preferences stay local to your device and are not synced. The only external requests are the Google Fonts stylesheet and font used for interface icons; no iClicker data is sent. Full details are in [docs/PRIVACY.md](docs/PRIVACY.md).
-
-## Known limitations
-
-- Desktop Chrome 123 or newer, single iClicker tab.
-- An already-active question present when the page loads is intentionally ignored as the baseline.
-- Question detection is route-based: an iClicker poll URL has no per-question ID, so revisiting an old poll can alert again, and a new question without a route change cannot be detected.
-- Class-start detection depends on iClicker's current Join prompt markup and visibility. If iClicker changes that markup, class-start alerts and auto join stop. A Join prompt already visible when the page is ready is treated as a baseline and does not alert; a refresh that renders the prompt after the page is ready can alert once. Class-start alerts work on any live iClicker page, including the course overview. On the course overview, the on-page widget reads **No active session. iNoti is watching and will alert you.** while the Join prompt is hidden, and hides while the prompt is visible.
-- Opening the notification window during an already-active question does not replay the alert or sound.
-- Reloading the iClicker page resumes monitoring once the page loads; leaving the class or closing the tab stops it.
-- Memory Saver, frozen or discarded pages, reconnects, and sound while the iClicker tab is backgrounded or Chrome is minimized are not verified across every system.
-- **Random answer** depends on iClicker's current multiple-choice button markup. It clicks only once for a question that starts after the page is ready, waits for the buttons if they render late, and skips a question that already has a selected choice. It does not click a question that was already active at page load or when you turn the setting on. Whether iClicker accepts the click as a submitted answer is not verified.
-- Answer results depend on iClicker's current result markup and appear only when the notification window is open at the question end and iClicker shows a results element. If iClicker shows no correct answer, the window shows only your answer with "No correct answer shown." Result text is never stored or logged.
-- Not implemented: saving the panel position across reloads, quiz alerts, cross-tab deduplication, notification history/stacking, and session recovery. Repeat alerts stop when the question ends; without the notification window open, there is no Answered button, so turn off **Sound alerts** or **Repeat until answered** to silence them sooner.
-
-## Contributing
-
-Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers the development workflow, build and test commands, and loading the unpacked extension.
-
-## License
-
-iNoti is released under the [MIT License](LICENSE).
-
-## Documentation
-
-- [Contributing](CONTRIBUTING.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Detection strategy](docs/DETECTION_STRATEGY.md)
-- [Testing](docs/TESTING.md)
-- [Privacy](docs/PRIVACY.md)
-- [Architecture decisions](docs/DECISIONS.md)
+[Privacy](docs/PRIVACY.md) · [Get help](https://github.com/gwan-kib/iNoti/issues) · [Developer guide](CONTRIBUTING.md) · [MIT license](LICENSE)

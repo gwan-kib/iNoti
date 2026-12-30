@@ -12,7 +12,7 @@ List exact checks and results, plus browser/OS/build details for manual verifica
 
 - [ ] Relevant tests and fixtures added or updated.
 - [ ] Lint, type-check, tests, and production build passed using documented commands.
-- [ ] Applicable manual browser, background-tab, recovery, and multi-tab checks completed.
+- [ ] Applicable browser, background-tab and recovery checks recorded. Treat extra tabs as a diagnostic case.
 - [ ] If documentation-only or checks are unavailable, the applicability and reason are recorded below.
 
 Results / not-applicable reasons:
@@ -20,7 +20,7 @@ Results / not-applicable reasons:
 ## Documentation
 
 - [ ] Affected README, architecture, detection, testing, privacy, and decision records updated in this PR using CONTRIBUTING.md's maintenance matrix.
-- [ ] User-visible release changes added to CHANGELOG.md when applicable.
+- [ ] User-visible changes listed under Unreleased until the matching download is available. Checked student links and button labels for distribution changes.
 - [ ] If documentation or changelog updates are not applicable, explicitly explain why below.
 
 Changed documents / not-applicable reasons:
@@ -29,7 +29,7 @@ Changed documents / not-applicable reasons:
 
 - [ ] Permission and host-access changes reviewed, or explicitly recorded as none.
 - [ ] Any new access has a written reason, narrower alternatives considered, and matching manifest, README, privacy, and decision updates.
-- [ ] Privacy impact reviewed: no answer collection/submission, unrelated browsing inspection, sensitive fixtures/logs, or retained question/choice content.
+- [ ] Privacy review covers opt-in actions, transient results, local settings and sanitized fixtures. No new answer handling, unrelated browsing access or sensitive logging.
 
 Permission changes and privacy impact (write “none” if none):
 

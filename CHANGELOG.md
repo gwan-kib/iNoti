@@ -1,35 +1,32 @@
 # Changelog
 
+## Available downloads
+
+| Where | Version | Included |
+| --- | --- | --- |
+| [Chrome Web Store](https://chromewebstore.google.com/detail/inoti/knggcddpmnhfnlljnkfaabepamoedogg) | 0.1.0 | Question alerts, sound selection and a floating notification window |
+| [GitHub ZIP](https://github.com/gwan-kib/iNoti/raw/refs/heads/main/inoti-0.1.1.zip) | 0.1.1 | The same features plus a class-start alert when Join appears |
+
+Checked December 30, 2026. The source manifest still says 0.1.1. The changes below were added after the ZIP was packaged.
+
 ## Unreleased
 
-- Made Chime the default sound. Existing selections of Default, Bubble, Locked, or Motion detected now use Chime.
-- Added Prism, Dewdrop, Halo, Silver, and Skip to the popup and development tester. All five sounds are bundled locally.
-- Centered every overlay state around a single heading. Added a concentric-circle toggle and a larger pulse. Placed the start time below the live timer, including after **Answered**.
-- Renamed the panel button to **Open on-screen overlay** and added a Picture-in-Picture icon.
-- Moved the background pulse toggle to the notification window and kept existing preferences.
-- Grouped the sound selector, Play button, volume, and repeat switch under Sound alerts. Simplified the Auto join class row.
+- **Sounds.** Chime is now the default. The other choices are Aura, Prism, Dewdrop, Halo, Silver and Skip. Saved choices of Default, Bubble, Locked or Motion detected fall back to Chime.
+- **Sound controls.** The popup groups **Play**, volume and **Repeat until answered** under **Sound alerts**. Repeating question sounds play every five seconds. Class starts play once.
+- **Panel.** Drag the top bar to move the panel until the next reload. On the course overview, a waiting message appears while the Join prompt is hidden.
+- **Overlay.** **Open on-screen overlay** replaces **Open notification window**. The centered layout shows the start time below the elapsed timer. The concentric-circle button controls the pulse.
+- **Acknowledgement and results.** **Answered** stops the alert and keeps the timer running. The ended screen can show your answer and any correct answer or outcome iClicker provides.
+- **Optional actions.** **Auto join class** can click Join once when a new prompt appears. **Random answer** can click a random available multiple-choice option on a new poll. Both are off by default.
 
 ## 0.1.1
 
-Current release. The manifest version is 0.1.1.
-
-### Added
-
-- Added class-start detection. iNoti watches the iClicker join prompt and alerts once when it becomes visible, through the existing sound and optional Picture-in-Picture notification paths.
-- Added an on-page widget on the iClicker course overview. While the join prompt is hidden, it reads "No active session. iNoti is watching and will alert you." and hides when the prompt is visible.
-- Added an **Auto join class** popup option (off by default). When it is on, iNoti clicks the Join button once each time the class-start prompt becomes visible after the baseline. The setting is stored locally as `autoJoinClass`.
-- Added a **Random answer** popup option (off by default), stored locally as `randomAnswer`. When it is on, a newly detected question clicks one randomly chosen available multiple-choice button (owner-supplied `#multiple-choice-a` to `#multiple-choice-e` markup) once. It waits for late-rendered buttons with a temporary event-driven observer, skips answered, disabled, or hidden choices, and never clicks a question that was already active at page load. No question or choice text is read, and the chosen option is never logged, stored, or sent. No new permissions are needed.
-- Made the on-page monitoring panel movable. Drag it by its brand row to move it around the tab, and a drag-handle icon now marks the grab area. Its position stays inside the viewport and resets on reload.
-- Added a **Volume** slider (0-100%, default 100%) to the popup and dev tester. It applies to alert sounds and **Test sound**; stored locally as `soundVolume`.
-- Added a **Repeat alert until answered** popup option (off by default), stored locally as `repeatAlert`. When it is on, a new-question sound repeats every 5 seconds until the user clicks **Answered** in the notification window, the question ends, the class page is left, or sound/repeat is turned off. Class starts play once. The offscreen player repeats the validated sound; no new permissions are needed. The popup describes the option as "Repeat alert until you click Answered or the question ends".
-- **Answered** in the notification window now keeps the window on the live question instead of returning to idle. It stops the alert sound and pulse, hides the action buttons, and shows **Question still ongoing** with the elapsed timer until the question ends.
-- When a displayed question ends and the notification window is open, the window now reads iClicker's owner-supplied result element and shows your answer, the correct answer when shown, and **Correct** or **Incorrect**. Without a correct answer it shows your answer and "No correct answer shown." Result text is read locally only for the open ended screen and is never stored, logged, or sent. No new permissions are needed. The dev tester has sample result buttons.
+The GitHub ZIP adds a class-start alert for a newly visible Join prompt. This version uses the original six sounds and the **Open notification window** button.
 
 ## 0.1.0
 
-Previous release. The manifest version is 0.1.0.
+The Chrome Web Store version provides automatic question monitoring, a choice of sounds, a pulse setting and an optional floating window with **Go to Question** and **Answered**.
 
-### Changed
+### Development history leading up to 0.1.0
 
 - Replaced the old 128px bell icon with the iNoti logo scaled to 128 × 128 for the extension icon.
 
