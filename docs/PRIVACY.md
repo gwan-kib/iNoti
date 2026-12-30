@@ -6,7 +6,7 @@ iNoti checks the iClicker Student page you have open so it can alert you to new 
 
 ## Which features apply to you?
 
-The [Chrome Web Store version](https://chromewebstore.google.com/detail/inoti/knggcddpmnhfnlljnkfaabepamoedogg) provides question alerts. The GitHub 0.1.1 ZIP also watches for the class-start Join prompt. The current development version adds optional clicks and result display. See the [version history](../CHANGELOG.md) for availability.
+The [Chrome Web Store version](https://chromewebstore.google.com/detail/inoti/knggcddpmnhfnlljnkfaabepamoedogg) provides question alerts. The [GitHub release](https://github.com/gwan-kib/iNoti/releases/latest) also watches for the class-start Join prompt and can display results. Auto join and random answers are both off by default. See the [version history](../CHANGELOG.md) for availability.
 
 ## What iNoti accesses
 

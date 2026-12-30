@@ -5,11 +5,11 @@
 | Where | Version | Included |
 | --- | --- | --- |
 | [Chrome Web Store](https://chromewebstore.google.com/detail/inoti/knggcddpmnhfnlljnkfaabepamoedogg) | 0.1.0 | Question alerts, sound selection and a floating notification window |
-| [GitHub ZIP](https://github.com/gwan-kib/iNoti/raw/refs/heads/main/inoti-0.1.1.zip) | 0.1.1 | The same features plus a class-start alert when Join appears |
-
-Checked December 30, 2026. The source manifest still says 0.1.1. The changes below were added after the ZIP was packaged.
+| [Latest GitHub release](https://github.com/gwan-kib/iNoti/releases/latest) | 0.1.2 | Class-start alerts, seven sounds, volume and repeat controls, an updated overlay and optional actions |
 
 ## Unreleased
+
+## 0.1.2
 
 - **Sounds.** Chime is now the default. The other choices are Aura, Prism, Dewdrop, Halo, Silver and Skip. Saved choices of Default, Bubble, Locked or Motion detected fall back to Chime.
 - **Sound controls.** The popup groups **Play**, volume and **Repeat until answered** under **Sound alerts**. Repeating question sounds play every five seconds. Class starts play once.

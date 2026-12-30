@@ -14,7 +14,7 @@ For Chrome 123 or newer.
 Open [iNoti in the Chrome Web Store](https://chromewebstore.google.com/detail/inoti/knggcddpmnhfnlljnkfaabepamoedogg), click **Add to Chrome**, then **Add extension**.
 
 ### Through GitHub:
-1. [Download iNoti 0.1.1](https://github.com/gwan-kib/iNoti/raw/refs/heads/main/inoti-0.1.1.zip). No coding required.
+1. Open the [latest iNoti release](https://github.com/gwan-kib/iNoti/releases/latest). Under **Assets**, download the ZIP file that starts with `inoti-`. Skip the **Source code** files.
 2. On Windows, right-click the ZIP and choose **Extract All**. On Mac, double-click it. Keep the extracted folder somewhere permanent.
 3. Type `chrome://extensions` into Chrome’s address bar and press Enter.
 4. Turn on **Developer mode**, click **Load unpacked**, and select the folder containing `manifest.json`.
@@ -23,6 +23,6 @@ Open [iNoti in the Chrome Web Store](https://chromewebstore.google.com/detail/in
 
 1. Open iClicker, sign in and join your class.
 2. **Keep iClicker tab open.** You can still use other applications or go on other tabs, just dont close iClicker.
-3. Click the puzzle piece in Chrome’s toolbar, then **iNoti**. Choose a sound and click **Test sound**.
+3. Click the puzzle piece in Chrome’s toolbar, then **iNoti**. Choose a sound and click **Play** (GitHub) or **Test sound** (Chrome Web Store).
 
 [Privacy](docs/PRIVACY.md) | [Get help](https://github.com/gwan-kib/iNoti/issues) | [Developer guide](CONTRIBUTING.md) | [MIT license](LICENSE)

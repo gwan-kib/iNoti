@@ -1,6 +1,6 @@
 # Contributing to iNoti
 
-For a ready-to-use download, see [Install iNoti](README.md#install-inoti). This guide covers the code on `main`. The [changelog](CHANGELOG.md) explains how it differs from the Chrome Web Store and the packaged ZIP.
+For a ready-to-use download, see [Install iNoti](README.md#installing-inoti). This guide covers the code on `main`. The [changelog](CHANGELOG.md) explains how it differs from the Chrome Web Store and the packaged ZIP.
 
 ## Build and check the extension
 
@@ -50,6 +50,6 @@ Document the need for new access and the narrower alternatives considered. Use s
 
 1. Compare the manifest, both package files, the packaged ZIP and the public listing. The version number alone cannot identify an unreleased build.
 2. Run the [release checks](docs/TESTING.md#release-checklist) on the actual package. The ZIP must open directly to `manifest.json` and the compiled files.
-3. Once the package is available, update the direct link, version, button names and feature list in the README and changelog. Check the link while signed out. A push to `main` leaves both the ZIP and the Chrome Web Store listing unchanged unless they are updated separately.
+3. Attach `inoti-<version>.zip` to the GitHub release. Keep the README linked to `/releases/latest` and check it while signed out. Update the changelog and any changed setup steps. A push to `main` leaves both the ZIP and the Chrome Web Store listing unchanged unless they are updated separately.
 
 See [AGENTS.md](AGENTS.md) for project conventions and [the pull request template](.github/pull_request_template.md) for optional review notes.
