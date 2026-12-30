@@ -21,9 +21,9 @@ iClicker questions open inside the class page, but you may be reading notes, a t
 - **Auto join class.** Turn on **Auto join class** in the popup and iNoti clicks the Join button once when the prompt appears. It is off by default.
 - **Random answer.** Turn on **Random answer** in the popup and iNoti clicks one randomly chosen option once when a new question appears. It reads no question or choice text, never clicks an already answered question, and is off by default.
 - **Sound alerts.** A short chime plays for each new question. Choose from six sounds, set the volume, preview the sound, and turn on **Repeat until answered** to replay the chime until you click **Answered**, the question ends, or you leave the class page.
-- **Optional notification window.** A small, always-on-top window shows when iNoti detected the question, an elapsed timer, and, during a question, **Go to Question** and **Answered** controls. **Answered** stops the alert sound and keeps the window on the question: it shows **Question still ongoing** with the elapsed timer until the question ends. It is optional: monitoring and sound keep working when it is closed.
+- **Optional notification window.** The always-on-top overlay shows **New question** with a large elapsed timer, the local start time underneath, and **Go to Question** and **Answered** buttons. The start time is when iNoti first detected the question. **Answered** stops the alert sound and keeps the window on the question: it shows **Question still ongoing** with the elapsed timer until the question ends. It is optional: monitoring and sound keep working when it is closed.
 - **Question-ended notice and results.** When a question closes, the window shows the local end time. If the notification window is open and iClicker shows results for that question, the window also shows your answer, the correct answer when one is shown, and **Correct** or **Incorrect**. The window returns to waiting about two minutes later.
-- **Alert animation.** Use the pulse button in the top right of the notification window to switch between a pulsing alert (purple button) and a solid background (gray icon). System reduced-motion settings are respected.
+- **Alert animation.** Use the waveform button in the top right of the notification window to switch between a pulsing alert (purple button) and a solid background (gray icon). System reduced-motion settings are respected.
 
 ## Installation
 
@@ -36,7 +36,7 @@ iNoti requires desktop Chrome 123 or newer.
 
 1. Open `https://student.iclicker.com` and sign in. When your instructor starts class and the Join prompt appears, iNoti plays the selected sound and, if the notification window is open, shows **Class started!**. Join the class in iClicker as usual, or turn on **Auto join class** in the popup to click Join for you.
 2. When the class moves to a new question, iNoti plays the selected sound. If the notification window is open, it also shows the alert.
-3. To add the visual alert, click **Open notification window** in the on-page panel. Drag the panel by its top bar to move it anywhere in the tab. Close the window from its own title bar whenever you like; monitoring, the sound, and the panel continue.
+3. To add the visual alert, click **Open on-screen overlay** in the on-page panel. Drag the panel by its top bar to move it anywhere in the tab. Close the window from its own title bar whenever you like; monitoring, the sound, and the panel continue.
 4. Answer questions in iClicker as usual. During an active alert, **Go to Question** focuses your iClicker tab without closing the window. **Answered** stops the alert sound and shows that the question is still ongoing; when the question ends, the window shows your answer and the correct answer when iClicker shows them.
 5. Open the iNoti toolbar icon (or the Settings gear in the panel on Chrome 127+) to change your preferences.
 

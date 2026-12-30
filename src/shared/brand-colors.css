@@ -2,7 +2,13 @@
 :root,
 :host {
   --inoti-surface: #fbf7ff;
-  --inoti-alert-surface: #f8e5f2;
+  --inoti-pip-surface: #fffdfd;
+  --inoti-pip-ink: #2c1734;
+  --inoti-pip-muted: #706874;
+  --inoti-pip-ready: #0ba44b;
+  --inoti-pip-secondary: #e5c1ff;
+  --inoti-pip-toggle-off: #efedf1;
+  --inoti-alert-surface: #fff0fb;
   --inoti-alert-pulse: #c586ff;
   --inoti-text: #30213f;
   --inoti-brand: #6837ae;

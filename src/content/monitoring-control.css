@@ -75,6 +75,7 @@
   background: var(--inoti-status-monitoring-surface);
   color: var(--inoti-brand);
 }
+.overlay-icon,
 .monitoring-settings-icon {
   font-family: "Material Symbols Rounded";
   font-size: 1.125rem;
@@ -159,6 +160,17 @@ button:disabled {
   height: 1.5rem;
   object-fit: contain;
   flex-shrink: 0;
+}
+.overlay-launcher {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+}
+.overlay-icon {
+  flex: 0 0 1em;
+  height: 1em;
+  overflow: hidden;
 }
 .monitoring-label {
   font-size: 0.75rem;

@@ -164,7 +164,7 @@ Disabling sound skips offscreen creation entirely while monitoring and the visua
 
 `src/shared/alert-preference.ts` owns the Chrome storage boundary for the boolean `pulseAlerts` preference (default true). `configured-pip-view.ts` subscribes the notification window to changes and detaches on `pagehide`. The PiP button updates its pressed state and background together, then saves the preference. A failed write restores the previous state. In the tester, both pulse buttons and the checkbox share a session-only override. A live storage change wins over a pending initial read; disposal ignores late reads. Views remain solid until the preference loads, and on read failure. The localhost tester has no extension storage and uses the enabled default.
 
-Active questions and class-start alerts receive the pink alert surface. On a 1.75-second CSS cycle a soft lavender circle grows outward from the middle of the question title over that surface and fades as it expands, using shared palette colors. The pulse is clipped to the window so its overflow never adds scrollbars or changes the PiP footprint. Disabling the preference or enabling system reduced motion leaves a solid soft pink alert. The pulse uses no JavaScript animation timers, detection changes, or worker state.
+Active questions and class-start alerts receive the pink alert surface. On a 1.75-second CSS cycle a lavender pulse expands from the center of the overlay and fades. The pulse is clipped to the window so its overflow never adds scrollbars or changes the PiP footprint. Disabling the preference or enabling system reduced motion leaves a solid soft pink alert. The pulse uses no JavaScript animation timers, detection changes, or worker state.
 
 ## Go to Question and Answered
 
@@ -180,6 +180,8 @@ After a displayed question ends (route to `WAITING` or `QUESTION_CLOSED`) while 
 ## PiP window and build
 
 Static surface styles use `rem` lengths, converted at a default 16px root size, and retain relative viewport/percentage units. The on-page shadow control follows the iClicker document root font size; standalone extension and PiP documents follow their own root. The PiP footprint is defined in `src/shared/pip-dimensions.ts` and converted using the opener root font size at each user-started open (18rem × 8rem, i.e. 288 × 128 CSS pixels at a 16px root). Chrome controls placement, chrome, and size clamping; there is no automatic resize, positioning, or fallback alert.
+
+The overlay and tester use the same centered layout. The logo and waveform toggle stay in opposite corners across waiting, class start, active, answered, and ended views. The active and answered views place the local detection time under the timer. Ended views replace it with the end time and show available results.
 
 The shared view refreshes elapsed time once per second from `Date.now()` minus the detection timestamp, so delayed ticks catch up instead of drifting. Idle, question end, and PiP `pagehide` clear the interval; each new alert resets it. This is a display timer only, not detection polling.
 
@@ -207,7 +209,7 @@ dist/
 
 The worker remains disposable. Failed navigation delivery is not replayed; no polling, history patching, or network interception is used. DOM observation is limited to the owner-authorized join prompt (D019), the optional random-answer choice buttons while one accepted question waits for them (D022), and, briefly after a displayed question ends, the owner-authorized answer-result element (D021). The offscreen audio document is created on demand and never assumed to persist. Always-on-top is an API property, not evidence of tested background detection or UI compatibility. See [testing](TESTING.md) and [privacy](PRIVACY.md).
 
-The on-page monitoring panel contains branding, a state-specific explanation, and an **Open notification window** button, sized 15rem × 10rem, vertically centered and inset 5rem from the right viewport edge. The brand row stays pinned at the top, the button is anchored to the bottom, and the explanation centers in the remaining space. The button only opens the optional window: while the window is open the button is removed (`hidden`), so the window's title bar is the only close control, and closing it leaves monitoring active. On viewports at or below 21.5rem wide, the right inset becomes 0.75rem.
+The 16rem by 12rem monitoring panel contains branding, a state-specific explanation, and an **Open on-screen overlay** button with a Picture-in-Picture icon. It starts vertically centered and inset 3rem from the right viewport edge. The brand row stays pinned at the top, the button is anchored to the bottom, and the explanation centers in the remaining space. The button only opens the optional window: while the window is open the button is removed (`hidden`), so the window's title bar is the only close control, and closing it leaves monitoring active. On viewports at or below 21.5rem wide, the right inset becomes 0.75rem.
 
 ## Panel settings shortcut
 

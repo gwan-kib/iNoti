@@ -9,16 +9,16 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
-// The brand row stays at the top; content and actions share the centered group.
+// The overlay shares its corner controls across every state.
 function parts(document: DocumentFake) {
   const main = document.body.children[0]!;
   const center = main.children[1]!;
   const actions = center.children[5]!;
   return {
-    brand: main.children[0]!,
+    main,
     title: center.children[0]!,
-    time: center.children[1]!,
-    elapsed: center.children[2]!,
+    elapsed: center.children[1]!,
+    time: center.children[2]!,
     detail: center.children[3]!,
     result: center.children[4]!,
     goToQuestion: actions.children[0]!,
@@ -115,14 +115,20 @@ it("renders minimal idle content and local detection time without HTML insertion
   const view = createPipView(document as unknown as Document);
   const p = parts(document);
   view.idle();
-  expect(p.brand.textContent).toBe("iNotiMonitoring");
+  expect(p.main.getAttribute("data-view")).toBe("idle");
   expect(p.title.textContent).toBe("Waiting for a question");
+  expect(p.detail.textContent).toBe("Keep iClicker open.");
+  expect(document.querySelector(".status-badge")).toBeUndefined();
+  expect(document.querySelector(".brand-logo")).toBeDefined();
+  expect(document.querySelector(".pulse-toggle")).toBeDefined();
   view.question(1_700_000_000_000);
-  expect(p.title.children[0]!.textContent).toBe("New iClicker question!");
+  expect(p.title.children[0]!.textContent).toBe("New question");
   expect(p.title.hidden).toBe(false);
-  expect(p.brand.textContent).toBe("iNotiNew Question");
+  expect(p.main.getAttribute("data-view")).toBe("question");
   expect(p.detail.hidden).toBe(true);
-  expect(p.time.children[0]!.textContent).toBe(new Date(1_700_000_000_000).toLocaleTimeString());
+  expect(p.time.textContent).toBe(
+    "Started at " + new Date(1_700_000_000_000).toLocaleTimeString(),
+  );
   view.idle();
   expect(p.time.children[0]!.textContent).toBe("");
 });
@@ -205,6 +211,28 @@ it("shows elapsed time, catches up after delayed ticks, and resets for the next 
   expect(page.clearInterval).toHaveBeenCalledTimes(2);
 });
 
+it("keeps the start time below the timer until the question ends", () => {
+  const doc = new DocumentFake();
+  const view = createPipView(doc as unknown as Document);
+  const start = Date.now() - 12_000;
+  view.question(start);
+  const center = doc.querySelector(".pip-center")!;
+  const timer = center.querySelector(".elapsed-time")!;
+  const timestamp = center.querySelector(".detection-time")!;
+  expect(center.children.indexOf(timestamp)).toBe(center.children.indexOf(timer) + 1);
+  const line = `Started at ${new Date(start).toLocaleTimeString()}`;
+  expect(timestamp.textContent).toBe(line);
+  view.answered();
+  expect(timestamp.textContent).toBe(line);
+  expect(timer.hidden).toBe(false);
+  view.ended(start + 30_000);
+  expect(timer.hidden).toBe(true);
+  expect(timestamp.textContent).toMatch(/^Ended at /);
+  view.idle();
+  expect(timestamp.hidden).toBe(true);
+  expect(timestamp.textContent).toBe("");
+});
+
 it("replaces an existing timer and never shows negative elapsed time", () => {
   vi.useFakeTimers();
   vi.setSystemTime(1000);
@@ -254,9 +282,12 @@ it("shows the question still ongoing after Answered and shows results when it en
   const p = parts(document);
   view.setPulseEnabled(true);
   view.question(1_700_000_000_000);
+  const startLine = p.time.textContent;
   view.answered();
+  expect(p.time.textContent).toBe(startLine);
+  expect(p.time.hidden).toBe(false);
   expect(p.title.textContent).toBe("Question still ongoing");
-  expect(p.brand.textContent).toBe("iNotiAnswered");
+  expect(p.main.getAttribute("data-view")).toBe("answered");
   expect(p.detail.hidden).toBe(false);
   expect(p.detail.textContent).toContain("question ends");
   expect(p.elapsed.hidden).toBe(false);
@@ -327,13 +358,13 @@ it("stops the elapsed timer and pulse on end, then restores the next alert", () 
   expect(page.clearInterval).toHaveBeenCalledExactlyOnceWith(7);
   expect(document.body.attributes.get("data-question-active")).toBe("false");
   expect(p.title.textContent).toBe("Question ended");
-  expect(p.brand.textContent).toBe("iNotiMonitoring");
+  expect(p.main.getAttribute("data-view")).toBe("ended");
   expect(p.detail.hidden).toBe(false);
   expect(p.time.textContent).toBe(`Ended at ${new Date(1_700_000_000_000).toLocaleTimeString()}`);
   expect(p.elapsed.hidden).toBe(true);
   expect(p.elapsed.textContent).toBe("");
   view.question(Date.now());
-  expect(p.title.textContent).toBe("New iClicker question!");
+  expect(p.title.textContent).toBe("New question");
   expect(p.elapsed.hidden).toBe(false);
   expect(document.body.attributes.get("data-question-active")).toBe("true");
   expect(page.setInterval).toHaveBeenCalledTimes(2);
@@ -592,15 +623,12 @@ it("renders the class-start alert with local detection time and no question cont
   const p = parts(document);
   view.session(1_700_000_000_000);
   expect(p.title.textContent).toBe("Class started!");
-  expect(p.brand.textContent).toBe("iNotiClass Started");
-  expect(p.time.children[0]!.textContent).toBe(
-    new Date(1_700_000_000_000).toLocaleTimeString(),
-  );
-  expect(p.time.attributes.get("aria-label")).toBe(
-    "Detected at " + new Date(1_700_000_000_000).toLocaleTimeString(),
+  expect(p.main.getAttribute("data-view")).toBe("session");
+  expect(p.time.textContent).toBe(
+    "Started at " + new Date(1_700_000_000_000).toLocaleTimeString(),
   );
   expect(p.detail.hidden).toBe(false);
-  expect(p.detail.textContent).toContain("Your instructor started class.");
+  expect(p.detail.textContent).toBe("Join the class in iClicker.");
   expect(p.elapsed.hidden).toBe(true);
   expect(p.goToQuestion.hidden).toBe(true);
   expect(p.answered.hidden).toBe(true);
@@ -670,7 +698,7 @@ it("adds a subset Google Rounded Symbols stylesheet link to each view document",
   const link = document.head.children[0]!;
   expect(link.attributes.get("rel")).toBe("stylesheet");
   expect(link.attributes.get("href")).toBe(
-    "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=blur_circular,hourglass_empty,schedule&display=block",
+    "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=vital_signs&display=block",
   );
   expect(link.attributes.get("referrerpolicy")).toBe("no-referrer");
 });

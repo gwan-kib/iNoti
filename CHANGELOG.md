@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Centered every overlay state around a single heading. Added a waveform toggle and placed the start time below the live timer, including after **Answered**.
+- Renamed the panel button to **Open on-screen overlay** and added a Picture-in-Picture icon.
 - Moved the background pulse toggle to the notification window and kept existing preferences.
 - Grouped the sound selector, Play button, volume, and repeat switch under Sound alerts. Simplified the Auto join class row.
 

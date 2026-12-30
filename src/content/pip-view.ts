@@ -40,7 +40,7 @@ export function createPipView(
   symbols.setAttribute("rel", "stylesheet");
   symbols.setAttribute(
     "href",
-    "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=blur_circular,hourglass_empty,schedule&display=block",
+    "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=vital_signs&display=block",
   );
   symbols.setAttribute("referrerpolicy", "no-referrer");
   const style = document.createElement("style");
@@ -49,16 +49,10 @@ export function createPipView(
   const main = document.createElement("main");
   main.setAttribute("role", "status");
   main.setAttribute("aria-live", "polite");
-  const brand = document.createElement("div");
-  brand.className = "brand";
-  const brandText = document.createElement("span");
-  brandText.className = "brand-text";
-  brandText.textContent = "iNoti";
-  const identity = document.createElement("div");
-  identity.className = "brand-identity";
-  identity.append(createBrandLogo(document), brandText);
-  const badge = document.createElement("span");
-  badge.className = "status-badge";
+  const corners = document.createElement("div");
+  corners.className = "pip-corners";
+  const logo = createBrandLogo(document);
+  logo.alt = "iNoti";
   const pulse = document.createElement("button");
   pulse.className = "pulse-toggle";
   pulse.type = "button";
@@ -67,8 +61,9 @@ export function createPipView(
   const pulseIcon = document.createElement("span");
   pulseIcon.className = "material-symbols-rounded pulse-icon";
   pulseIcon.setAttribute("aria-hidden", "true");
+  pulseIcon.textContent = "vital_signs";
   pulse.append(pulseIcon);
-  brand.append(identity, badge, pulse);
+  corners.append(logo, pulse);
 
   let enabled = false;
   let saving = false;
@@ -93,23 +88,19 @@ export function createPipView(
       saving = false;
     }
   });
-  // Brand stays pinned at the top; this group centers below it.
+
   const center = document.createElement("div");
   center.className = "pip-center";
   const title = document.createElement("h1");
   title.className = "question-title";
   const titleText = document.createElement("span");
   titleText.className = "question-title-text";
-  titleText.textContent = "New iClicker question!";
   title.append(titleText);
   const time = document.createElement("p");
   time.className = "detection-time";
   const timeText = document.createElement("span");
   timeText.className = "detection-time-text";
-  const clockIcon = document.createElement("span");
-  clockIcon.className = "material-symbols-rounded clock-icon";
-  clockIcon.setAttribute("aria-hidden", "true");
-  time.append(timeText, clockIcon);
+  time.append(timeText);
   const elapsed = document.createElement("p");
   elapsed.className = "elapsed-time";
   // Announce the question once, not every second as the timer changes.
@@ -117,13 +108,12 @@ export function createPipView(
   elapsed.setAttribute("aria-live", "off");
   const elapsedText = document.createElement("span");
   elapsedText.className = "elapsed-time-text";
-  const timerIcon = document.createElement("span");
-  timerIcon.className = "material-symbols-rounded timer-icon";
-  timerIcon.setAttribute("aria-hidden", "true");
-  elapsed.append(elapsedText, timerIcon);
+  elapsed.append(elapsedText);
   const detail = document.createElement("p");
   detail.className = "status-detail";
-  detail.textContent = "Monitoring stays on for the next question.";
+  const detailText = document.createElement("span");
+  detailText.className = "status-detail-text";
+  detail.append(detailText);
   // Answer results from the owner-supplied iClicker element: outcome label,
   // your answer, the correct answer when shown, and a note when it is absent.
   const resultPanel = document.createElement("div");
@@ -159,7 +149,7 @@ export function createPipView(
   resultNoteText.className = "result-note-text";
   resultNote.append(resultNoteText);
   resultPanel.append(outcome, resultAnswers, resultNote);
-  center.append(title, time, elapsed, detail, resultPanel);
+  center.append(title, elapsed, time, detail, resultPanel);
   const goToQuestion = document.createElement("button");
   goToQuestion.type = "button";
   goToQuestion.className = "go-to-question";
@@ -187,13 +177,12 @@ export function createPipView(
   actions.className = "pip-actions";
   actions.append(goToQuestion, answered);
   center.append(actions);
-  main.append(brand, center);
+  main.append(corners, center);
   document.head.append(symbols, style);
   if (import.meta.hot) liveStyles.add(style);
   document.body.replaceChildren(main);
   const page = document.defaultView;
   let interval: number | undefined;
-  let endedScreen = false;
   const stopTimer = () => {
     if (interval !== undefined) page?.clearInterval(interval);
     interval = undefined;
@@ -210,6 +199,8 @@ export function createPipView(
     resultNoteText.textContent = "";
   };
   const showResult = (result: QuestionResult) => {
+    detail.hidden = true;
+    detailText.textContent = "";
     resultPanel.hidden = false;
     yourAnswerValue.textContent = result.yourAnswer;
     if (result.outcome === "unknown") {
@@ -238,60 +229,46 @@ export function createPipView(
       ? "No correct answer shown."
       : "";
   };
+  // Keep the corners and pulse preference in place across transitions. Only
+  // acknowledging a live question retains its original timestamp and timer.
+  function showState(
+    state: "idle" | "session" | "question" | "answered" | "ended",
+    heading: string,
+    description = "",
+  ) {
+    main.setAttribute("data-view", state);
+    document.body.setAttribute(
+      "data-question-active",
+      String(state === "question" || state === "session"),
+    );
+    titleText.textContent = heading;
+    detailText.textContent = description;
+    detail.hidden = !description;
+    actions.hidden = goToQuestion.hidden = answered.hidden = state !== "question";
+    hideResult();
+    if (state !== "answered") {
+      stopTimer();
+      elapsed.hidden = state !== "question";
+      elapsedText.textContent = "";
+      elapsed.removeAttribute("aria-label");
+      time.hidden = state === "idle";
+      timeText.textContent = "";
+    }
+  }
+
   page?.addEventListener("pagehide", stopTimer, { once: true });
   return {
     setPulseEnabled,
     idle() {
-      goToQuestion.hidden = true;
-      answered.hidden = true;
-      stopTimer();
-      endedScreen = false;
-      hideResult();
-      document.body.setAttribute("data-question-active", "false");
-      title.hidden = false;
-      titleText.textContent = "Waiting for a question";
-      badge.textContent = "Monitoring";
-      detail.hidden = false;
-      detail.textContent = "Monitoring is on. Do not close the iClicker tab.";
-      time.hidden = elapsed.hidden = true;
-      timeText.textContent = "";
-      elapsedText.textContent = "";
-      main.setAttribute("aria-label", "iNoti monitoring: waiting for a new question");
+      showState("idle", "Waiting for a question", "Keep iClicker open.");
     },
     session(detectedAt) {
-      // Class-start prompt: no question actions, and no elapsed timer because
-      // the actionable step is joining in iClicker itself.
-      goToQuestion.hidden = true;
-      answered.hidden = true;
-      stopTimer();
-      endedScreen = false;
-      hideResult();
-      titleText.textContent = "Class started!";
-      document.body.setAttribute("data-question-active", "true");
-      title.hidden = time.hidden = false;
-      elapsed.hidden = true;
-      elapsedText.textContent = "";
-      badge.textContent = "Class Started";
-      detail.hidden = false;
-      detail.textContent = "Your instructor started class. Join in iClicker.";
-      main.removeAttribute("aria-label");
-      timeText.textContent = new Date(detectedAt).toLocaleTimeString();
-      time.setAttribute("aria-label", `Detected at ${timeText.textContent}`);
+      showState("session", "Class started!", "Join the class in iClicker.");
+      timeText.textContent = `Started at ${new Date(detectedAt).toLocaleTimeString()}`;
     },
     question(detectedAt) {
-      goToQuestion.hidden = false;
-      answered.hidden = false;
-      stopTimer();
-      endedScreen = false;
-      hideResult();
-      titleText.textContent = "New iClicker question!";
-      document.body.setAttribute("data-question-active", "true");
-      title.hidden = time.hidden = elapsed.hidden = false;
-      badge.textContent = "New Question";
-      detail.hidden = true;
-      main.removeAttribute("aria-label");
-      timeText.textContent = new Date(detectedAt).toLocaleTimeString();
-      time.setAttribute("aria-label", `Detected at ${timeText.textContent}`);
+      showState("question", "New question");
+      timeText.textContent = `Started at ${new Date(detectedAt).toLocaleTimeString()}`;
       const updateElapsed = () => {
         // Recompute from the detection timestamp so delayed background ticks catch up.
         const seconds = Math.max(0, Math.floor((Date.now() - detectedAt) / 1000));
@@ -307,50 +284,20 @@ export function createPipView(
       interval = page?.setInterval(updateElapsed, 1000);
     },
     answered() {
-      // The alert is acknowledged, so the pulse stops, but the question is
-      // still live: keep counting and say what happens next.
-      goToQuestion.hidden = true;
-      answered.hidden = true;
-      endedScreen = false;
-      hideResult();
-      document.body.setAttribute("data-question-active", "false");
-      titleText.textContent = "Question still ongoing";
-      badge.textContent = "Answered";
-      detail.hidden = false;
-      detail.textContent = "Results will show when the question ends.";
-      main.removeAttribute("aria-label");
+      showState(
+        "answered",
+        "Question still ongoing",
+        "Results appear when the question ends.",
+      );
     },
     ended(endedAt, result) {
-      goToQuestion.hidden = true;
-      answered.hidden = true;
-      stopTimer();
-      endedScreen = true;
-      document.body.setAttribute("data-question-active", "false");
-      main.removeAttribute("aria-label");
-      titleText.textContent = "Question ended";
-      badge.textContent = "Monitoring";
-      title.hidden = time.hidden = false;
+      showState("ended", "Question ended", "Waiting for the next question.");
       timeText.textContent = `Ended at ${new Date(endedAt).toLocaleTimeString()}`;
-      time.setAttribute("aria-label", timeText.textContent);
-      elapsed.hidden = true;
-      elapsedText.textContent = "";
-      if (result) {
-        detail.hidden = true;
-        detail.textContent = "";
-        showResult(result);
-      } else {
-        hideResult();
-        detail.hidden = false;
-        detail.textContent = "Monitoring is on. Do not close the iClicker tab.";
-      }
+      if (result) showResult(result);
     },
     result(result) {
-      // iClicker can render results after the end route change; only the ended
-      // screen shows them, so ignore a late read on any other screen.
-      if (!endedScreen) return;
-      detail.hidden = true;
-      detail.textContent = "";
-      showResult(result);
+      // iClicker may render results after the route changes.
+      if (main.getAttribute("data-view") === "ended") showResult(result);
     },
   };
 }

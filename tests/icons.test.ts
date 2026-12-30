@@ -22,16 +22,12 @@ it("keeps the popup on the rounded Google Fonts link with only brand-logo SVGs",
 it("renders PiP icons with the rounded symbol class", () => {
   const document = new DocumentFake();
   createPipView(document as unknown as Document);
-  const main = document.body.children[0]!;
-  const center = main.children[1]!;
-  const time = center.children[1]!;
-  const elapsed = center.children[2]!;
-  expect(time.children[1]!.className).toBe(
-    "material-symbols-rounded clock-icon",
-  );
-  expect(elapsed.children[1]!.className).toBe(
-    "material-symbols-rounded timer-icon",
-  );
+  const icon = document.querySelector(".pulse-icon")!;
+  expect(icon.className).toBe("material-symbols-rounded pulse-icon");
+  expect(icon.textContent).toBe("vital_signs");
+  expect(icon.getAttribute("aria-hidden")).toBe("true");
+  expect(document.querySelector(".clock-icon")).toBeUndefined();
+  expect(document.querySelector(".timer-icon")).toBeUndefined();
   expect(document.head.children[0]!.attributes.get("href")).toContain(
     "family=Material+Symbols+Rounded",
   );

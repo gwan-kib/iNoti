@@ -40,15 +40,15 @@ function explanationFor({
 }: MonitoringPanelStatus): string {
   if (watching) return "No active session. iNoti is watching and will alert you.";
   if (pip.issue === "unsupported")
-    return "Notification window needs desktop Chrome 123 or newer.";
+    return "The on-screen overlay needs desktop Chrome 123 or newer.";
   if (pip.issue === "failed")
-    return "The Notification window could not open. Click the button to try again.";
-  if (pip.opening) return "Opening the Notification window…";
+    return "The on-screen overlay could not open. Click the button to try again.";
+  if (pip.opening) return "Opening the on-screen overlay…";
   if (!monitoring)
     return "Open a supported iClicker class to monitor for new questions.";
   // Monitoring is deliberately not tied to the window: the copy states both.
   if (pip.state === "CLOSED")
-    return "iNoti is monitoring this class. Open the notification window for visual alerts.";
+    return "iNoti is monitoring this class. Open the on-screen overlay for visual alerts.";
   return "iNoti is monitoring this class. Do not close the iClicker tab.";
 }
 
@@ -79,7 +79,7 @@ export function createMonitoringControl(
   symbols.setAttribute("rel", "stylesheet");
   symbols.setAttribute(
     "href",
-    "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=drag_indicator,close,settings&display=block",
+    "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=close,drag_indicator,picture_in_picture_alt,settings&display=block",
   );
   symbols.setAttribute("referrerpolicy", "no-referrer");
   const style = document.createElement("style");
@@ -154,9 +154,14 @@ export function createMonitoringControl(
     "Open a supported iClicker class to monitor for new questions.";
   const button = document.createElement("button");
   button.type = "button";
+  button.className = "overlay-launcher";
+  const icon = document.createElement("span");
+  icon.className = "material-symbols-rounded overlay-icon";
+  icon.textContent = "picture_in_picture_alt";
+  icon.setAttribute("aria-hidden", "true");
   const label = document.createElement("span");
   label.className = "monitoring-label";
-  button.append(label);
+  button.append(icon, label);
   button.addEventListener("click", toggle);
   panel.append(brand, explanation, button);
   panel.append(settingsNotice);
@@ -246,24 +251,25 @@ export function createMonitoringControl(
       button.hidden = open || Boolean(status.watching);
       button.disabled =
         status.pip.opening || status.pip.issue === "unsupported";
+      icon.hidden = Boolean(status.pip.issue);
       label.textContent =
         status.pip.issue === "unsupported"
           ? "Document PiP unavailable"
           : status.pip.issue === "failed"
             ? "PiP failed - Try again"
             : status.pip.opening
-              ? "Opening notification window..."
-              : "Open notification window";
+              ? "Opening on-screen overlay..."
+              : "Open on-screen overlay";
       button.title =
         status.pip.issue === "unsupported"
-          ? "Notification window needs desktop Chrome 123+."
+          ? "The on-screen overlay needs desktop Chrome 123+."
           : status.pip.issue === "failed"
-            ? "Could not open the Notification window. Click to try again."
-            : "Open the notification window for visual alerts";
+            ? "Could not open the on-screen overlay. Click to try again."
+            : "Open the on-screen overlay for visual alerts";
       button.setAttribute(
         "aria-label",
         status.pip.issue === "failed"
-          ? "Could not open the Notification window. Try again"
+          ? "Could not open the on-screen overlay. Try again"
           : label.textContent,
       );
       explanation.textContent = explanationFor(status);

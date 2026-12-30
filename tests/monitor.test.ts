@@ -6,7 +6,7 @@ const base = "#/class/11111111-1111-4111-8111-111111111111";
 const closed = `${base}/question/22222222-2222-4222-8222-222222222222`;
 const overview = "#/course/33333333-3333-4333-8333-333333333333/overview";
 const watchingCopy = "No active session. iNoti is watching and will alert you.";
-const monitoringCopy = "iNoti is monitoring this class. Open the notification window for visual alerts.";
+const monitoringCopy = "iNoti is monitoring this class. Open the on-screen overlay for visual alerts.";
 const alertsOpenCopy = "iNoti is monitoring this class. Do not close the iClicker tab.";
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -227,7 +227,7 @@ it("shows the monitoring panel only on supported routes and reflects the window 
   expect(app.explanation().textContent).toBe(monitoringCopy);
   expect(app.explanation().attributes.get("data-state")).toBe("monitoring");
   expect(app.button.hidden).toBe(false);
-  expect(app.button.textContent).toBe("Open notification window");
+  expect(app.button.getAttribute("aria-label")).toBe("Open on-screen overlay");
   app.navigation("");
   expect(app.host.isConnected).toBe(false);
 });
@@ -307,13 +307,13 @@ it("still requests a sound after the window is closed and never stops monitoring
   expect(app.sendMessage).toHaveBeenCalledTimes(1);
   app.click();
   expect(app.sendMessage).toHaveBeenCalledTimes(1);
-  expect(app.button.textContent).toBe("Open notification window");
+  expect(app.button.getAttribute("aria-label")).toBe("Open on-screen overlay");
   app.navigation(base);
   app.navigation(`${base}/poll`);
   expect(soundRequests(app)).toHaveLength(2);
   // The window stayed closed: no new PiP was opened for the next question.
   expect(app.requestWindow).toHaveBeenCalledTimes(1);
-  expect(app.button.textContent).toBe("Open notification window");
+  expect(app.button.getAttribute("aria-label")).toBe("Open on-screen overlay");
 });
 
 it("does not replay a sound or alert when the window opens during an active question", async () => {
@@ -331,9 +331,9 @@ it.each([base, closed])("shows the question end time in the same PiP: %s", async
   app.navigate(`${base}/poll`);
   expect(app.active()).toBe(true);
   const center = () => app.pipDocument.body.children[0]!.children[1]!;
-  const time = center().children[1]!.children[0]!.textContent;
+  const time = center().querySelector(".detection-time-text")!.textContent;
   app.navigate(`${base}/poll`);
-  expect(center().children[1]!.children[0]!.textContent).toBe(time);
+  expect(center().querySelector(".detection-time-text")!.textContent).toBe(time);
   const now = vi.spyOn(Date, "now").mockReturnValue(1_700_000_060_000);
   app.navigate(end);
   expect(app.active()).toBe(false);
@@ -341,14 +341,14 @@ it.each([base, closed])("shows the question end time in the same PiP: %s", async
   expect(main.children[1]!.children[0]!.textContent).toBe("Question ended");
   expect(main.children[1]!.children[0]!.hidden).toBe(false);
   const endedText = `Ended at ${new Date(Date.now()).toLocaleTimeString()}`;
-  expect(main.children[1]!.children[1]!.textContent).toBe(endedText);
+  expect(main.querySelector(".detection-time-text")!.textContent).toBe(endedText);
   now.mockReturnValue(1_700_000_120_000);
   app.navigation(end);
   app.navigate(base);
-  expect(main.children[1]!.children[1]!.textContent).toBe(endedText);
+  expect(main.querySelector(".detection-time-text")!.textContent).toBe(endedText);
   app.navigate(`${base}/poll`);
   expect(app.active()).toBe(true);
-  expect(main.children[1]!.children[0]!.textContent).toBe("New iClicker question!");
+  expect(main.children[1]!.children[0]!.textContent).toBe("New question");
   expect(app.requestWindow).toHaveBeenCalledTimes(1);
   expect(app.pip.close).not.toHaveBeenCalled();
   // One accepted question per transition: the replay of the poll route is silent.
@@ -403,7 +403,7 @@ it("closes the window and keeps monitoring when leaving for another supported cl
     type: "STOP_ALERT_SOUND",
   });
   expect(app.host.isConnected).toBe(true);
-  expect(app.button.textContent).toBe("Open notification window");
+  expect(app.button.getAttribute("aria-label")).toBe("Open on-screen overlay");
 });
 
 it("hides the panel and closes the window on an unsupported route", async () => {
@@ -423,7 +423,7 @@ it("keeps monitoring after opener pagehide and BFCache restore without reopening
   app.page.location.hash = base;
   app.page.dispatchEvent(new Event("pageshow"));
   expect(app.host.isConnected).toBe(true);
-  expect(app.button.textContent).toBe("Open notification window");
+  expect(app.button.getAttribute("aria-label")).toBe("Open on-screen overlay");
   app.requestWindow.mockClear();
   app.navigation(`${base}/poll`);
   expect(app.requestWindow).not.toHaveBeenCalled();
@@ -513,7 +513,7 @@ it("alerts once when the class-start join box becomes visible and resets when hi
   // The next question replaces the class-start alert in the same window.
   app.navigation(`${base}/poll`);
   expect(app.sendMessage).toHaveBeenCalledTimes(3);
-  expect(center().children[0]!.textContent).toBe("New iClicker question!");
+  expect(center().children[0]!.textContent).toBe("New question");
 });
 
 it("requests a class-start sound with the window closed without opening PiP", async () => {
@@ -685,7 +685,7 @@ it("stops waiting for results when the next question arrives", async () => {
   addAnswerResult(app.document, "correct");
   app.mutation();
   const center = app.pipDocument.body.children[0]!.children[1]!;
-  expect(center.children[0]!.textContent).toBe("New iClicker question!");
+  expect(center.children[0]!.textContent).toBe("New question");
   expect(center.children[4]!.hidden).toBe(true);
 });
 

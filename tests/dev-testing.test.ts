@@ -117,14 +117,18 @@ it("previews monitoring/window panel states and exercises the production questio
   await import("../src/dev-testing/dev-testing");
   const click = (id: string) => elements[id]!.dispatchEvent(new Event("click"));
   const panelButton = () => panelDocument.body.children[0]!.shadow!.children[1]!.children[2]!;
-  const panelLabel = () => panelButton().children[0]!.textContent;
+  const panelLabel = () => panelButton().querySelector(".monitoring-label")!.textContent;
   const panelExplanation = () => panelDocument.body.children[0]!.shadow!.children[1]!.children[1]!;
-  const monitoringCopy = "iNoti is monitoring this class. Open the notification window for visual alerts.";
+  const monitoringCopy = "iNoti is monitoring this class. Open the on-screen overlay for visual alerts.";
   const alertsOpenCopy = "iNoti is monitoring this class. Do not close the iClicker tab.";
 
   // Default tester state: monitoring with the window closed.
   expect(panelButton().hidden).toBe(false);
-  expect(panelLabel()).toBe("Open notification window");
+  expect(panelLabel()).toBe("Open on-screen overlay");
+  const icon = panelButton().querySelector(".overlay-icon")!;
+  expect(icon.textContent).toBe("picture_in_picture_alt");
+  expect(icon.getAttribute("aria-hidden")).toBe("true");
+  expect(icon.hidden).toBe(false);
   expect(panelExplanation().textContent).toBe(monitoringCopy);
   expect(panelExplanation().attributes.get("data-state")).toBe("monitoring");
 
@@ -140,18 +144,19 @@ it("previews monitoring/window panel states and exercises the production questio
   click("panel-monitoring");
   expect(panelExplanation().attributes.get("data-state")).toBe("monitoring");
   click("panel-opening");
-  expect(panelLabel()).toBe("Opening notification window...");
-  expect(panelExplanation().textContent).toBe("Opening the Notification window…");
+  expect(panelLabel()).toBe("Opening on-screen overlay...");
+  expect(panelExplanation().textContent).toBe("Opening the on-screen overlay…");
   click("panel-unsupported");
+  expect(icon.hidden).toBe(true);
   expect(panelLabel()).toBe("Document PiP unavailable");
-  expect(panelExplanation().textContent).toBe("Notification window needs desktop Chrome 123 or newer.");
+  expect(panelExplanation().textContent).toBe("The on-screen overlay needs desktop Chrome 123 or newer.");
   expect(panelExplanation().attributes.get("data-state")).toBe("unsupported");
   click("panel-failed");
   expect(panelLabel()).toBe("PiP failed - Try again");
-  expect(panelExplanation().textContent).toBe("The Notification window could not open. Click the button to try again.");
+  expect(panelExplanation().textContent).toBe("The on-screen overlay could not open. Click the button to try again.");
   expect(panelExplanation().attributes.get("data-state")).toBe("failed");
   click("panel-monitoring");
-  expect(panelLabel()).toBe("Open notification window");
+  expect(panelLabel()).toBe("Open on-screen overlay");
   expect(panelButton().hidden).toBe(false);
 
   const pulse = elements["pulse-alerts"]!;
@@ -201,7 +206,7 @@ it("previews monitoring/window panel states and exercises the production questio
   click("idle");
 
   click("stop");
-  expect(panelLabel()).toBe("Open notification window");
+  expect(panelLabel()).toBe("Open on-screen overlay");
   sendMessage.mockClear();
   // With the window closed the production sound path still runs.
   click("question");
