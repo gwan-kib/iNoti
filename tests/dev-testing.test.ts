@@ -250,6 +250,11 @@ it("previews monitoring/window panel states and exercises the production questio
     "Motion detected",
     "Chime",
     "Aura",
+    "Prism",
+    "Dewdrop",
+    "Halo",
+    "Silver",
+    "Skip",
   ]);
   expect(soundChoice.value).toBe("default");
   soundChoice.value = "bubble";

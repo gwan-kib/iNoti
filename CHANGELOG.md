@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added Prism, Dewdrop, Halo, Silver, and Skip to the popup and development tester. All five sounds are bundled locally.
 - Centered every overlay state around a single heading. Added a concentric-circle toggle and a larger pulse. Placed the start time below the live timer, including after **Answered**.
 - Renamed the panel button to **Open on-screen overlay** and added a Picture-in-Picture icon.
 - Moved the background pulse toggle to the notification window and kept existing preferences.

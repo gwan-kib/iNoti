@@ -135,7 +135,7 @@ it("keeps the sound toggle disabled if loading fails", async () => {
   expect(status.textContent).toContain("Could not load");
 });
 
-it("loads and saves the selected sound through the shared key", async () => {
+it.each(["tone", "prism", "dewdrop", "halo", "silver", "skip"])("saves %s through the popup sound selector", async (id) => {
   const storage = fixture();
   storage.local.get.mockResolvedValue({ [SELECTED_SOUND_KEY]: "bubble" });
   const select = new ElementFake();
@@ -146,11 +146,11 @@ it("loads and saves the selected sound through the shared key", async () => {
     storage,
   );
   expect(select.value).toBe("bubble");
-  select.value = "tone";
+  select.value = id;
   select.dispatchEvent(new Event("change"));
   await vi.waitFor(() => expect(select.disabled).toBe(false));
   expect(storage.local.set).toHaveBeenCalledWith({
-    selectedSoundId: "tone",
+    selectedSoundId: id,
   });
 });
 

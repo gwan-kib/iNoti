@@ -5,23 +5,22 @@
 // To add another sound later: drop the file under assets/sounds/ (the build
 // copies the whole directory) and add one entry below with a stable id. No
 // message, worker, or playback code needs to change.
-export type SoundId = "default" | "bubble" | "pop" | "bell" | "tone" | "ring";
-
-export interface SoundOption {
-  id: SoundId;
-  label: string;
-  // Extension-root-relative path; playback resolves it with chrome.runtime.getURL.
-  path: string;
-}
-
-export const SOUND_OPTIONS: readonly SoundOption[] = [
+export const SOUND_OPTIONS = [
   { id: "default", label: "Default", path: "assets/sounds/default.wav" },
   { id: "bubble", label: "Bubble", path: "assets/sounds/bubble.wav" },
   { id: "pop", label: "Locked", path: "assets/sounds/pop.wav" },
   { id: "bell", label: "Motion detected", path: "assets/sounds/bell.wav" },
   { id: "ring", label: "Chime", path: "assets/sounds/ring.wav" },
   { id: "tone", label: "Aura", path: "assets/sounds/tone.wav" },
-];
+  { id: "prism", label: "Prism", path: "assets/sounds/prism.wav" },
+  { id: "dewdrop", label: "Dewdrop", path: "assets/sounds/dewdrop.wav" },
+  { id: "halo", label: "Halo", path: "assets/sounds/halo.wav" },
+  { id: "silver", label: "Silver", path: "assets/sounds/silver.wav" },
+  { id: "skip", label: "Skip", path: "assets/sounds/skip.wav" },
+] as const;
+
+export type SoundOption = (typeof SOUND_OPTIONS)[number];
+export type SoundId = SoundOption["id"];
 
 export const DEFAULT_SOUND_ID: SoundId = SOUND_OPTIONS[0]!.id;
 

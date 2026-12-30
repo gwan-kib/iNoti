@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 import { createOffscreenPlayer } from "../src/offscreen/offscreen";
-import { SOUND_REPEAT_INTERVAL_MS } from "../src/shared/sounds";
+import { SOUND_OPTIONS, SOUND_REPEAT_INTERVAL_MS } from "../src/shared/sounds";
 
 function audioFixture(play: () => Promise<void> = () => Promise.resolve()) {
   return { pause: vi.fn(), play: vi.fn(play), volume: 1 };
@@ -27,16 +27,9 @@ function player(audio = audioFixture()) {
   };
 }
 
-it.each([
-  ["default", "assets/sounds/default.wav"],
-  ["bubble", "assets/sounds/bubble.wav"],
-  ["pop", "assets/sounds/pop.wav"],
-  ["bell", "assets/sounds/bell.wav"],
-  ["tone", "assets/sounds/tone.wav"],
-  ["ring", "assets/sounds/ring.wav"],
-])("plays registered sound %s through its extension URL", (soundId, path) => {
+it.each(SOUND_OPTIONS)("plays registered sound $id through its extension URL", ({ id, path }) => {
   const { player: subject, getUrl, createAudio } = player();
-  subject.handleMessage(playOnce(soundId));
+  subject.handleMessage(playOnce(id));
   expect(getUrl).toHaveBeenCalledExactlyOnceWith(path);
   expect(createAudio).toHaveBeenCalledExactlyOnceWith(
     `chrome-extension://test-extension/${path}`,
