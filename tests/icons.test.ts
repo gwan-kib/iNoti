@@ -24,7 +24,7 @@ it("renders PiP icons with the rounded symbol class", () => {
   createPipView(document as unknown as Document);
   const icon = document.querySelector(".pulse-icon")!;
   expect(icon.className).toBe("material-symbols-rounded pulse-icon");
-  expect(icon.textContent).toBe("vital_signs");
+  expect(icon.textContent).toBe("circle_circle");
   expect(icon.getAttribute("aria-hidden")).toBe("true");
   expect(document.querySelector(".clock-icon")).toBeUndefined();
   expect(document.querySelector(".timer-icon")).toBeUndefined();

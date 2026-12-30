@@ -40,7 +40,7 @@ export function createPipView(
   symbols.setAttribute("rel", "stylesheet");
   symbols.setAttribute(
     "href",
-    "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=vital_signs&display=block",
+    "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=circle_circle&display=block",
   );
   symbols.setAttribute("referrerpolicy", "no-referrer");
   const style = document.createElement("style");
@@ -61,7 +61,7 @@ export function createPipView(
   const pulseIcon = document.createElement("span");
   pulseIcon.className = "material-symbols-rounded pulse-icon";
   pulseIcon.setAttribute("aria-hidden", "true");
-  pulseIcon.textContent = "vital_signs";
+  pulseIcon.textContent = "circle_circle";
   pulse.append(pulseIcon);
   corners.append(logo, pulse);
 
@@ -256,6 +256,10 @@ export function createPipView(
     }
   }
 
+  const startTime = new Intl.DateTimeFormat(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
   page?.addEventListener("pagehide", stopTimer, { once: true });
   return {
     setPulseEnabled,
@@ -264,11 +268,11 @@ export function createPipView(
     },
     session(detectedAt) {
       showState("session", "Class started!", "Join the class in iClicker.");
-      timeText.textContent = `Started at ${new Date(detectedAt).toLocaleTimeString()}`;
+      timeText.textContent = `Started at ${startTime.format(detectedAt)}`;
     },
     question(detectedAt) {
       showState("question", "New question");
-      timeText.textContent = `Started at ${new Date(detectedAt).toLocaleTimeString()}`;
+      timeText.textContent = `Started at ${startTime.format(detectedAt)}`;
       const updateElapsed = () => {
         // Recompute from the detection timestamp so delayed background ticks catch up.
         const seconds = Math.max(0, Math.floor((Date.now() - detectedAt) / 1000));

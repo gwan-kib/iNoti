@@ -58,7 +58,6 @@ main {
   white-space: nowrap;
   font: 400 calc(var(--corner) * 0.7) / 1 "Material Symbols Rounded";
   font-feature-settings: "liga";
-  transform: scaleY(-1);
   -webkit-font-smoothing: antialiased;
 }
 .pip-center {
@@ -221,16 +220,22 @@ body[data-question-active="true"][data-pulse="true"] main::before {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: radial-gradient(closest-side, var(--inoti-alert-pulse), transparent);
+  /* Grow a square gradient inside a fixed viewport so its soft edge stays
+     circular and never creates scrollbars, even in a wide overlay. */
+  background: radial-gradient(
+    circle closest-side,
+    var(--inoti-alert-pulse) 15%,
+    transparent
+  ) center / 165vmax 165vmax no-repeat;
   animation: question-pulse 1.75s ease-out infinite;
 }
 @keyframes question-pulse {
   from {
-    transform: scale(0.2);
+    background-size: 20vmax 20vmax;
     opacity: 0.65;
   }
   to {
-    transform: scale(1);
+    background-size: 165vmax 165vmax;
     opacity: 0;
   }
 }

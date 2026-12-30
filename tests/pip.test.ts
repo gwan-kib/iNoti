@@ -127,7 +127,10 @@ it("renders minimal idle content and local detection time without HTML insertion
   expect(p.main.getAttribute("data-view")).toBe("question");
   expect(p.detail.hidden).toBe(true);
   expect(p.time.textContent).toBe(
-    "Started at " + new Date(1_700_000_000_000).toLocaleTimeString(),
+    "Started at " + new Date(1_700_000_000_000).toLocaleTimeString(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+    }),
   );
   view.idle();
   expect(p.time.children[0]!.textContent).toBe("");
@@ -214,13 +217,16 @@ it("shows elapsed time, catches up after delayed ticks, and resets for the next 
 it("keeps the start time below the timer until the question ends", () => {
   const doc = new DocumentFake();
   const view = createPipView(doc as unknown as Document);
-  const start = Date.now() - 12_000;
+  const start = new Date(2026, 11, 29, 10, 28, 53, 456).getTime();
   view.question(start);
   const center = doc.querySelector(".pip-center")!;
   const timer = center.querySelector(".elapsed-time")!;
   const timestamp = center.querySelector(".detection-time")!;
   expect(center.children.indexOf(timestamp)).toBe(center.children.indexOf(timer) + 1);
-  const line = `Started at ${new Date(start).toLocaleTimeString()}`;
+  const line = "Started at " + new Date(start).toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
   expect(timestamp.textContent).toBe(line);
   view.answered();
   expect(timestamp.textContent).toBe(line);
@@ -625,7 +631,10 @@ it("renders the class-start alert with local detection time and no question cont
   expect(p.title.textContent).toBe("Class started!");
   expect(p.main.getAttribute("data-view")).toBe("session");
   expect(p.time.textContent).toBe(
-    "Started at " + new Date(1_700_000_000_000).toLocaleTimeString(),
+    "Started at " + new Date(1_700_000_000_000).toLocaleTimeString(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+    }),
   );
   expect(p.detail.hidden).toBe(false);
   expect(p.detail.textContent).toBe("Join the class in iClicker.");
@@ -698,7 +707,7 @@ it("adds a subset Google Rounded Symbols stylesheet link to each view document",
   const link = document.head.children[0]!;
   expect(link.attributes.get("rel")).toBe("stylesheet");
   expect(link.attributes.get("href")).toBe(
-    "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=vital_signs&display=block",
+    "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=circle_circle&display=block",
   );
   expect(link.attributes.get("referrerpolicy")).toBe("no-referrer");
 });

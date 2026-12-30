@@ -164,7 +164,7 @@ Disabling sound skips offscreen creation entirely while monitoring and the visua
 
 `src/shared/alert-preference.ts` owns the Chrome storage boundary for the boolean `pulseAlerts` preference (default true). `configured-pip-view.ts` subscribes the notification window to changes and detaches on `pagehide`. The PiP button updates its pressed state and background together, then saves the preference. A failed write restores the previous state. In the tester, both pulse buttons and the checkbox share a session-only override. A live storage change wins over a pending initial read; disposal ignores late reads. Views remain solid until the preference loads, and on read failure. The localhost tester has no extension storage and uses the enabled default.
 
-Active questions and class-start alerts receive the pink alert surface. On a 1.75-second CSS cycle a lavender pulse expands from the center of the overlay and fades. The pulse is clipped to the window so its overflow never adds scrollbars or changes the PiP footprint. Disabling the preference or enabling system reduced motion leaves a solid soft pink alert. The pulse uses no JavaScript animation timers, detection changes, or worker state.
+Active questions and class-start alerts receive the pink alert surface. On a 1.75-second CSS cycle a lavender pulse expands from the center across the entire overlay and fades. The pulse is clipped to the window so its overflow never adds scrollbars or changes the PiP footprint. Disabling the preference or enabling system reduced motion leaves a solid soft pink alert. The pulse uses no JavaScript animation timers, detection changes, or worker state.
 
 ## Go to Question and Answered
 
@@ -181,7 +181,7 @@ After a displayed question ends (route to `WAITING` or `QUESTION_CLOSED`) while 
 
 Static surface styles use `rem` lengths, converted at a default 16px root size, and retain relative viewport/percentage units. The on-page shadow control follows the iClicker document root font size; standalone extension and PiP documents follow their own root. The PiP footprint is defined in `src/shared/pip-dimensions.ts` and converted using the opener root font size at each user-started open (18rem × 8rem, i.e. 288 × 128 CSS pixels at a 16px root). Chrome controls placement, chrome, and size clamping; there is no automatic resize, positioning, or fallback alert.
 
-The overlay and tester use the same centered layout. The logo and waveform toggle stay in opposite corners across waiting, class start, active, answered, and ended views. The active and answered views place the local detection time under the timer. Ended views replace it with the end time and show available results.
+The overlay and tester use the same centered layout. The logo and concentric-circle toggle stay in opposite corners across waiting, class start, active, answered, and ended views. The active and answered views place the local detection time under the timer. Both class and question start times use local hours and minutes. Ended views replace it with the end time and show available results.
 
 The shared view refreshes elapsed time once per second from `Date.now()` minus the detection timestamp, so delayed ticks catch up instead of drifting. Idle, question end, and PiP `pagehide` clear the interval; each new alert resets it. This is a display timer only, not detection polling.
 
