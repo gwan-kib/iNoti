@@ -14,10 +14,10 @@ For Chrome 123 or newer.
 Open [iNoti in the Chrome Web Store](https://chromewebstore.google.com/detail/inoti/knggcddpmnhfnlljnkfaabepamoedogg), click **Add to Chrome**, then **Add extension**.
 
 ### Through GitHub:
-1. Open the [latest iNoti release](https://github.com/gwan-kib/iNoti/releases/latest). Under **Assets**, download the ZIP file that starts with `inoti-`. Skip the **Source code** files.
-2. On Windows, right-click the ZIP and choose **Extract All**. On Mac, double-click it. Keep the extracted folder somewhere permanent.
+1. Open the [latest iNoti release](https://github.com/gwan-kib/iNoti/releases/latest). Under **Assets**, download the ZIP file that starts with `inoti-`. Ignore the **Source code** files.
+2. Right-click the ZIP and choose **Extract All**. Keep the extracted folder somewhere permanent (if you delete this folder, you will lose the extension).
 3. Type `chrome://extensions` into Chrome’s address bar and press Enter.
-4. Turn on **Developer mode**, click **Load unpacked**, and select the folder containing `manifest.json`.
+4. Turn on **Developer mode**, click **Load unpacked**, and select the extracted folder.
 
 ## During class
 
