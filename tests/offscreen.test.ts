@@ -6,7 +6,7 @@ function audioFixture(play: () => Promise<void> = () => Promise.resolve()) {
   return { pause: vi.fn(), play: vi.fn(play), volume: 1 };
 }
 
-const playOnce = (soundId = "default") => ({
+const playOnce = (soundId = "ring") => ({
   type: "PLAY_SOUND",
   target: "offscreen",
   soundId,
@@ -39,11 +39,11 @@ it.each(SOUND_OPTIONS)("plays registered sound $id through its extension URL", (
 it.each([
   { type: "NEW_QUESTION_DETECTED" },
   { type: "PLAY_SOUND", target: "offscreen", soundId: "../../etc/passwd", volume: 1, repeat: false },
-  { type: "PLAY_SOUND", target: "page", soundId: "default", volume: 1, repeat: false },
-  { type: "PLAY_SOUND", target: "offscreen", soundId: "default", repeat: false },
-  { type: "PLAY_SOUND", target: "offscreen", soundId: "default", volume: 1.5, repeat: false },
-  { type: "PLAY_SOUND", target: "offscreen", soundId: "default", volume: -1, repeat: false },
-  { type: "PLAY_SOUND", target: "offscreen", soundId: "default", volume: 1, repeat: "yes" },
+  { type: "PLAY_SOUND", target: "page", soundId: "ring", volume: 1, repeat: false },
+  { type: "PLAY_SOUND", target: "offscreen", soundId: "ring", repeat: false },
+  { type: "PLAY_SOUND", target: "offscreen", soundId: "ring", volume: 1.5, repeat: false },
+  { type: "PLAY_SOUND", target: "offscreen", soundId: "ring", volume: -1, repeat: false },
+  { type: "PLAY_SOUND", target: "offscreen", soundId: "ring", volume: 1, repeat: "yes" },
   { type: "STOP_SOUND", target: "page" },
   null,
 ])("ignores an invalid or unregistered message %j", (message) => {
@@ -73,7 +73,7 @@ it("applies the normalized volume to the audio element", () => {
   subject.handleMessage({
     type: "PLAY_SOUND",
     target: "offscreen",
-    soundId: "default",
+    soundId: "ring",
     volume: 0.4,
     repeat: false,
   });
@@ -96,7 +96,7 @@ it("repeats the alert until STOP_SOUND and does not stack timers", () => {
   subject.handleMessage({
     type: "PLAY_SOUND",
     target: "offscreen",
-    soundId: "default",
+    soundId: "ring",
     volume: 1,
     repeat: true,
   });
@@ -108,7 +108,7 @@ it("repeats the alert until STOP_SOUND and does not stack timers", () => {
   subject.handleMessage({
     type: "PLAY_SOUND",
     target: "offscreen",
-    soundId: "default",
+    soundId: "ring",
     volume: 1,
     repeat: true,
   });

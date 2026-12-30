@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Made Chime the default sound. Existing selections of Default, Bubble, Locked, or Motion detected now use Chime.
 - Added Prism, Dewdrop, Halo, Silver, and Skip to the popup and development tester. All five sounds are bundled locally.
 - Centered every overlay state around a single heading. Added a concentric-circle toggle and a larger pulse. Placed the start time below the live timer, including after **Answered**.
 - Renamed the panel button to **Open on-screen overlay** and added a Picture-in-Picture icon.

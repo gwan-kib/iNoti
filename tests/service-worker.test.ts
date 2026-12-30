@@ -134,7 +134,7 @@ it("ignores malformed sound/new-question requests and untrusted senders", () => 
   const log = vi.spyOn(console, "info").mockImplementation(() => {});
   for (const message of [
     null,
-    { type: "PLAY_SOUND", target: "offscreen", soundId: "default" },
+    { type: "PLAY_SOUND", target: "offscreen", soundId: "ring" },
     { type: "NEW_QUESTION_DETECTED", extra: "private" },
     { type: "SESSION_STARTED_DETECTED", extra: "private" },
     { type: "STOP_ALERT_SOUND", extra: "private" },
@@ -173,7 +173,7 @@ it("plays the registered default sound for an accepted new question", async () =
     expect(runtimeSendMessage).toHaveBeenCalledWith({
       type: "PLAY_SOUND",
       target: "offscreen",
-      soundId: "default",
+      soundId: "ring",
       volume: 1,
       repeat: false,
     }),
@@ -199,7 +199,7 @@ it("plays the registered sound for a detected class start", async () => {
     expect(runtimeSendMessage).toHaveBeenCalledWith({
       type: "PLAY_SOUND",
       target: "offscreen",
-      soundId: "default",
+      soundId: "ring",
       volume: 1,
       repeat: false,
     }),
@@ -253,14 +253,14 @@ it("prevents concurrent offscreen creation for simultaneous requests", async () 
 it("plays a manual preview even when sound is disabled", async () => {
   storageGet.mockResolvedValue({
     soundEnabled: false,
-    selectedSoundId: "bubble",
+    selectedSoundId: "prism",
   });
   messageListener()({ type: "PREVIEW_SOUND" }, testerSender);
   await vi.waitFor(() =>
     expect(runtimeSendMessage).toHaveBeenCalledWith({
       type: "PLAY_SOUND",
       target: "offscreen",
-      soundId: "bubble",
+      soundId: "prism",
       volume: 1,
       repeat: false,
     }),
@@ -272,7 +272,7 @@ it("ignores malformed and untrusted preview requests", () => {
   const log = vi.spyOn(console, "info").mockImplementation(() => {});
   expect(
     messageListener()(
-      { type: "PREVIEW_SOUND", soundId: "bubble" },
+      { type: "PREVIEW_SOUND", soundId: "prism" },
       testerSender,
     ),
   ).toBe(false);
@@ -292,7 +292,7 @@ it("falls back to the default sound id for an unknown persisted value", async ()
     expect(runtimeSendMessage).toHaveBeenCalledWith({
       type: "PLAY_SOUND",
       target: "offscreen",
-      soundId: "default",
+      soundId: "ring",
       volume: 1,
       repeat: false,
     }),
@@ -328,7 +328,7 @@ function storageChanged(changes: Record<string, { newValue?: unknown }>) {
 it("applies the saved volume and repeats a new-question alert when enabled", async () => {
   storageGet.mockResolvedValue({
     soundEnabled: true,
-    selectedSoundId: "bubble",
+    selectedSoundId: "prism",
     soundVolume: 40,
     repeatAlert: true,
   });
@@ -337,7 +337,7 @@ it("applies the saved volume and repeats a new-question alert when enabled", asy
     expect(runtimeSendMessage).toHaveBeenCalledWith({
       type: "PLAY_SOUND",
       target: "offscreen",
-      soundId: "bubble",
+      soundId: "prism",
       volume: 0.4,
       repeat: true,
     }),
@@ -351,7 +351,7 @@ it("plays a class start once even when repeat is enabled", async () => {
     expect(runtimeSendMessage).toHaveBeenCalledWith({
       type: "PLAY_SOUND",
       target: "offscreen",
-      soundId: "default",
+      soundId: "ring",
       volume: 1,
       repeat: false,
     }),
@@ -403,7 +403,7 @@ it("stops a repeated alert when sound or repeat is turned off in storage", async
 
 it("a manual preview plays once at the saved volume", async () => {
   storageGet.mockResolvedValue({
-    selectedSoundId: "bubble",
+    selectedSoundId: "prism",
     soundVolume: 30,
     repeatAlert: true,
   });
@@ -412,7 +412,7 @@ it("a manual preview plays once at the saved volume", async () => {
     expect(runtimeSendMessage).toHaveBeenCalledWith({
       type: "PLAY_SOUND",
       target: "offscreen",
-      soundId: "bubble",
+      soundId: "prism",
       volume: 0.3,
       repeat: false,
     }),

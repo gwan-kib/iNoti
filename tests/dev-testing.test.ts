@@ -220,7 +220,7 @@ it("previews monitoring/window panel states and exercises the production questio
   expect(pipDocument.body.attributes.get("data-pulse")).toBe("true");
 
   // Sound section loads the saved preference and exercises the real request path.
-  await vi.waitFor(() => expect(elements["sound-status"]!.textContent).toContain("Default"));
+  await vi.waitFor(() => expect(elements["sound-status"]!.textContent).toContain("Chime (Default)"));
   expect(elements["sound-alerts"]!.checked).toBe(true);
   expect(elements["sound-volume"]!.value).toBe("60");
   expect(elements["sound-volume-value"]!.textContent).toBe("60%");
@@ -244,11 +244,7 @@ it("previews monitoring/window panel states and exercises the production questio
   // The sound picker is populated from the registry and saves the selected id.
   const soundChoice = elements["sound-choice"]!;
   expect(soundChoice.children.map((option) => option.textContent)).toEqual([
-    "Default",
-    "Bubble",
-    "Locked",
-    "Motion detected",
-    "Chime",
+    "Chime (Default)",
     "Aura",
     "Prism",
     "Dewdrop",
@@ -256,11 +252,11 @@ it("previews monitoring/window panel states and exercises the production questio
     "Silver",
     "Skip",
   ]);
-  expect(soundChoice.value).toBe("default");
-  soundChoice.value = "bubble";
+  expect(soundChoice.value).toBe("ring");
+  soundChoice.value = "prism";
   soundChoice.dispatchEvent(new Event("change"));
-  await vi.waitFor(() => expect(storageSet).toHaveBeenCalledWith({ selectedSoundId: "bubble" }));
-  expect(elements["sound-status"]!.textContent).toContain("Bubble");
+  await vi.waitFor(() => expect(storageSet).toHaveBeenCalledWith({ selectedSoundId: "prism" }));
+  expect(elements["sound-status"]!.textContent).toContain("Prism");
 
   sendMessage.mockClear();
   click("test-sound");

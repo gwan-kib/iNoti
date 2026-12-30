@@ -60,7 +60,7 @@ iNoti/
 ├── assets/
 │   ├── inoti-logo.png                 # shared full-size logo
 │   ├── icon-128.png                   # scaled 128px extension icon
-│   └── sounds/                        # eleven bundled WAV chimes
+│   └── sounds/                        # seven bundled WAV chimes
 ├── tests/                             # Vitest suites and DOM fakes
 ├── docs/                              # architecture, detection, testing, privacy, decisions
 ├── dev-testing/                       # local Git-ignored capture folder
@@ -158,7 +158,7 @@ The worker has no monitoring state: it only forwards route changes and delivers 
 
 Sound is enabled by default (`soundEnabled`) and is requested after the same acceptance decision that feeds the window, so there is no separate sound dedupe. The content script or tester sends a generic `NEW_QUESTION_DETECTED` message; the worker reads the local preference, resolves the registered `selectedSoundId` (falling back to `DEFAULT_SOUND_ID`), and ensures the offscreen audio document exists. Only then does it send `PLAY_SOUND` with a registered id. The offscreen document resolves the file with `chrome.runtime.getURL`, stops any previous chime, and creates a fresh audio element per alert. No path, question text, route, class id, or student data crosses a message boundary, and no external audio is loaded.
 
-Disabling sound skips offscreen creation entirely while monitoring and the visual window keep working. The popup and development tester share eleven sounds from the registry, including Default, Bubble, Locked, Motion detected, Chime, Aura, Prism, Dewdrop, Halo, Silver, and Skip. Malformed or unknown stored values fall back to `DEFAULT_SOUND_ID`, so storage can never become an audio URL. The popup's **Play** button sends a `PREVIEW_SOUND` request that plays the selected sound through the same offscreen path even when `soundEnabled` is off, because it is an explicit user preview. Adding another sound only needs the file under `assets/sounds/` plus one registry entry in `src/shared/sounds.ts` — playback, worker, and message code do not change.
+Disabling sound skips offscreen creation entirely while monitoring and the visual window keep working. The popup and development tester share seven sounds from the registry, including Chime (Default), Aura, Prism, Dewdrop, Halo, Silver, and Skip. Removed, malformed, or unknown sound IDs fall back to Chime (`ring`), so storage can never become an audio URL. The popup's **Play** button sends a `PREVIEW_SOUND` request that plays the selected sound through the same offscreen path even when `soundEnabled` is off, because it is an explicit user preview. Adding another sound only needs the file under `assets/sounds/` plus one registry entry in `src/shared/sounds.ts` — playback, worker, and message code do not change.
 
 ## Alert appearance preference
 
@@ -196,7 +196,7 @@ dist/
   background.js
   assets/inoti-logo.png
   assets/icon-128.png
-  assets/sounds/{default,bubble,pop,bell,ring,tone,prism,dewdrop,halo,silver,skip}.wav
+  assets/sounds/{ring,tone,prism,dewdrop,halo,silver,skip}.wav
   shared/brand-colors.css
   popup/{popup.html,popup.css,popup.js}
   dev-testing/{index.html,dev-testing.css,dev-testing.js}

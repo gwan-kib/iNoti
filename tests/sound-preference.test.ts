@@ -28,7 +28,7 @@ it.each([undefined, true, false, "false", 1])(
 it("resolves the selected sound and falls back for unknown ids", () => {
   expect(soundPreferences({})).toEqual({
     enabled: true,
-    soundId: "default",
+    soundId: "ring",
     volume: 100,
     repeat: false,
   });
@@ -37,22 +37,22 @@ it("resolves the selected sound and falls back for unknown ids", () => {
       [SOUND_ENABLED_KEY]: false,
       [SELECTED_SOUND_KEY]: "default",
     }),
-  ).toEqual({ enabled: false, soundId: "default", volume: 100, repeat: false });
-  expect(soundPreferences({ [SELECTED_SOUND_KEY]: "bubble" })).toEqual({
+  ).toEqual({ enabled: false, soundId: "ring", volume: 100, repeat: false });
+  expect(soundPreferences({ [SELECTED_SOUND_KEY]: "prism" })).toEqual({
     enabled: true,
-    soundId: "bubble",
+    soundId: "prism",
     volume: 100,
     repeat: false,
   });
   expect(
     soundPreferences({ [SELECTED_SOUND_KEY]: "../../etc/passwd" }),
-  ).toEqual({ enabled: true, soundId: "default", volume: 100, repeat: false });
+  ).toEqual({ enabled: true, soundId: "ring", volume: 100, repeat: false });
   expect(
     soundPreferences({
       [SOUND_VOLUME_KEY]: 40,
       [REPEAT_ALERT_KEY]: true,
     }),
-  ).toEqual({ enabled: true, soundId: "default", volume: 40, repeat: true });
+  ).toEqual({ enabled: true, soundId: "ring", volume: 40, repeat: true });
 });
 
 it.each([
@@ -145,7 +145,7 @@ it.each(["tone", "prism", "dewdrop", "halo", "silver", "skip"])("saves %s throug
     status as unknown as HTMLElement,
     storage,
   );
-  expect(select.value).toBe("bubble");
+  expect(select.value).toBe("ring");
   select.value = id;
   select.dispatchEvent(new Event("change"));
   await vi.waitFor(() => expect(select.disabled).toBe(false));
@@ -215,12 +215,12 @@ it("falls back to the default sound and rolls back a failed selection write", as
     status as unknown as HTMLElement,
     storage,
   );
-  expect(select.value).toBe("default");
+  expect(select.value).toBe("ring");
   storage.local.set.mockRejectedValue(new Error("private"));
-  select.value = "pop";
+  select.value = "halo";
   select.dispatchEvent(new Event("change"));
   await vi.waitFor(() => expect(select.disabled).toBe(false));
-  expect(select.value).toBe("default");
+  expect(select.value).toBe("ring");
   expect(status.textContent).toContain("Could not save");
   expect(status.textContent).not.toContain("private");
 });
