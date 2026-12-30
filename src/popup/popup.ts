@@ -1,7 +1,5 @@
 import {
-  PULSE_KEY,
   preferenceStorage,
-  pulsePreference,
   type PreferenceStorage,
 } from "../shared/alert-preference";
 import {
@@ -63,14 +61,6 @@ async function bindBooleanSetting(
       input.disabled = false;
     }
   });
-}
-
-export function bindPulseSetting(
-  input: HTMLInputElement,
-  status: HTMLElement,
-  storage: PreferenceStorage,
-) {
-  return bindBooleanSetting(input, status, storage, PULSE_KEY, pulsePreference);
 }
 
 export function bindSoundSetting(
@@ -246,9 +236,6 @@ export function bindDevTestingButton(
 function initPopup() {
   const status = document.querySelector<HTMLElement>("#preference-status");
   const storage = preferenceStorage();
-  const pulseInput = document.querySelector<HTMLInputElement>("#pulse-alerts");
-  if (pulseInput && status && storage)
-    void bindPulseSetting(pulseInput, status, storage);
   const soundInput = document.querySelector<HTMLInputElement>("#sound-alerts");
   if (soundInput && status && storage)
     void bindSoundSetting(soundInput, status, storage);

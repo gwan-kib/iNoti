@@ -30,6 +30,7 @@ export function createPipView(
   document: Document,
   focusQuestion: () => void = () => {},
   answerQuestion: () => void = () => {},
+  savePulse: (enabled: boolean) => Promise<void> | void = () => {},
 ): PipView & { setPulseEnabled(enabled: boolean): void } {
   document.title = "iNoti";
   document.documentElement.lang = "en";
@@ -39,7 +40,7 @@ export function createPipView(
   symbols.setAttribute("rel", "stylesheet");
   symbols.setAttribute(
     "href",
-    "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=hourglass_empty,schedule&display=block",
+    "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=blur_circular,hourglass_empty,schedule&display=block",
   );
   symbols.setAttribute("referrerpolicy", "no-referrer");
   const style = document.createElement("style");
@@ -58,7 +59,40 @@ export function createPipView(
   identity.append(createBrandLogo(document), brandText);
   const badge = document.createElement("span");
   badge.className = "status-badge";
-  brand.append(identity, badge);
+  const pulse = document.createElement("button");
+  pulse.className = "pulse-toggle";
+  pulse.type = "button";
+  pulse.disabled = true;
+  pulse.setAttribute("aria-label", "Pulse background");
+  const pulseIcon = document.createElement("span");
+  pulseIcon.className = "material-symbols-rounded pulse-icon";
+  pulseIcon.setAttribute("aria-hidden", "true");
+  pulse.append(pulseIcon);
+  brand.append(identity, badge, pulse);
+
+  let enabled = false;
+  let saving = false;
+  function setPulseEnabled(value: boolean) {
+    enabled = value;
+    document.body.setAttribute("data-pulse", String(value));
+    pulse.setAttribute("aria-pressed", String(value));
+    pulse.title = value ? "Turn off background pulse" : "Turn on background pulse";
+    pulse.disabled = false;
+  }
+  pulse.addEventListener("click", async () => {
+    if (pulse.disabled || saving) return;
+    saving = true;
+    const previous = enabled;
+    setPulseEnabled(!previous);
+    try {
+      await savePulse(!previous);
+    } catch {
+      setPulseEnabled(previous);
+      pulse.title = "Could not save pulse setting. Click to retry.";
+    } finally {
+      saving = false;
+    }
+  });
   // Brand stays pinned at the top; this group centers below it.
   const center = document.createElement("div");
   center.className = "pip-center";
@@ -206,9 +240,7 @@ export function createPipView(
   };
   page?.addEventListener("pagehide", stopTimer, { once: true });
   return {
-    setPulseEnabled(enabled) {
-      document.body.setAttribute("data-pulse", String(enabled));
-    },
+    setPulseEnabled,
     idle() {
       goToQuestion.hidden = true;
       answered.hidden = true;

@@ -44,7 +44,7 @@ main {
   place-items: center;
   width: 2.5rem;
   height: 2.5rem;
-  border-radius: 999px;
+  border-radius: 62.4375rem;
   color: var(--inoti-brand);
 }
 .social-link svg {
@@ -70,146 +70,159 @@ main {
   font-size: 1.375rem;
   font-weight: 750;
 }
-.settings {
-  display: grid;
-  gap: 0.5625rem;
+.settings-group {
+  padding: 0 0.9375rem;
+  border: 0.0625rem solid var(--inoti-popup-border);
+  border-radius: 1rem;
+  background: var(--inoti-on-brand);
+  box-shadow: 0 0.1875rem 0.625rem var(--inoti-panel-shadow);
 }
-.setting-card {
+.settings-group + .settings-group {
+  margin-top: 0.75rem;
+}
+.setting-row,
+.volume-row,
+.sound-picker {
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  padding: 0.75rem;
-  border: 0.11rem solid var(--inoti-brand);
-  border-radius: 0.8125rem;
 }
-.setting-icon {
+.setting-row {
+  padding: 0.875rem 0;
+  cursor: pointer;
+}
+.setting-row:not(:first-child) {
+  border-top: 0.0625rem solid var(--inoti-popup-border);
+}
+.setting-title {
+  font-size: 0.9375rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.setting-copy {
   display: grid;
-  place-items: center;
-  border: 0.11rem solid var(--inoti-brand);
-  flex: 0 0 2.5rem;
-  height: 2.5rem;
-  border-radius: 0.6875rem;
-  color: var(--inoti-brand);
-  background: var(--inoti-popup-icon-surface);
+  gap: 0.1875rem;
+}
+.setting-description {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--inoti-text-secondary);
 }
 .material-symbols-rounded {
-  font-family: "Material Symbols Rounded";
-  font-size: 1.375rem;
-  font-weight: 400;
-  font-style: normal;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  overflow: hidden;
   white-space: nowrap;
-  word-wrap: normal;
-  direction: ltr;
+  font: 400 1.3125rem/1 "Material Symbols Rounded";
   font-feature-settings: "liga";
   -webkit-font-smoothing: antialiased;
 }
-.setting-copy {
+.setting-row .material-symbols-rounded {
+  color: var(--inoti-brand);
+}
+[role="switch"] {
+  appearance: none;
+  flex: none;
+  width: 2.375rem;
+  height: 1.375rem;
+  margin: 0 0 0 auto;
+  padding: 0.1875rem;
+  border-radius: 1rem;
+  background: var(--inoti-popup-switch-off);
+  cursor: pointer;
+}
+[role="switch"]::before {
+  content: "";
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: var(--inoti-on-brand);
+  box-shadow: 0 0.0625rem 0.1875rem var(--inoti-control-shadow);
+}
+[role="switch"]:checked {
+  background: var(--inoti-brand);
+}
+[role="switch"]:checked::before {
+  transform: translateX(1rem);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [role="switch"]::before {
+    transition: transform 140ms ease;
+  }
+}
+.sound-picker {
+  gap: 0.5rem;
+}
+#sound-choice,
+button {
+  height: 2.5rem;
+  border-radius: 0.6875rem;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+#sound-choice {
   flex: 1;
   min-width: 0;
-}
-.toggle-label,
-.sound-choice-label-text {
-  font-size: 0.9375rem;
-  font-weight: 700;
-}
-.toggle-label {
-  cursor: pointer;
-}
-.setting-description {
-  margin: 0.25rem 0 0;
-  font-size: 0.6875rem;
-  line-height: 1.45;
-  color: var(--inoti-text-secondary);
-}
-/* Native checkbox keeps standard semantics, keyboard, and high-contrast behavior. */
-.setting-checkbox {
-  flex: 0 0 auto;
-  width: 1.25rem;
-  height: 1.25rem;
-  margin: 0;
-  accent-color: var(--inoti-brand);
-  cursor: pointer;
-}
-.setting-checkbox:disabled,
-select:disabled,
-.volume-slider:disabled { opacity: 0.55; cursor: wait; }
-.volume-slider {
-  flex: 0 0 6.5rem;
-  width: 6.5rem;
-  margin: 0;
-  accent-color: var(--inoti-brand);
-  cursor: pointer;
-}
-.sound-choice-label {
-  flex: 1;
-}
-.select-wrap {
-  position: relative;
-  width: 9.25rem;
-}
-.sound-choice select {
-  appearance: none;
-  width: 100%;
-  padding: 0.5625rem 1.75rem 0.5625rem 0.625rem;
-  border: 0.11rem solid var(--inoti-brand);
-  border-radius: 0.625rem;
-  background: var(--inoti-on-brand);
+  padding: 0 0.625rem;
   color: var(--inoti-popup-text);
-  font: inherit;
-  font-size: 0.8125rem;
-  cursor: pointer;
-}
-.select-chevron {
-  position: absolute;
-  right: 0.5rem;
-  top: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;
-  font-size: 1.125rem;
-}
-.popup-actions {
-  display: grid;
-  gap: 0.5625rem;
-  margin-top: 1rem;
-  justify-items: center;
-}
-.popup-actions button {
-  width: auto;
+  background: var(--inoti-surface);
+  border: 0.0625rem solid var(--inoti-border);
+  font-weight: 550;
 }
 button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.2rem;
-  width: 60%;
-  border: 0.11rem solid var(--inoti-brand);
-  border-radius: 0.75rem;
-  padding: 0.6rem;
+  gap: 0.1875rem;
+  padding: 0 0.875rem 0 0.625rem;
+  border: 0;
   background: var(--inoti-brand);
   color: var(--inoti-on-brand);
-  font: inherit;
-  cursor: pointer;
 }
 .button-text {
-  font-size: 1rem;
-  font-weight: 700;
-}
-.button-icon {
-  flex-shrink: 0;
-}
-.sound-test {
-  background: var(--inoti-secondary-surface);
-  color: var(--inoti-brand);
-  width: 100%;
-}
-#open-dev-tester {
-  border: none;
+  font-weight: 650;
 }
 button:hover {
-  filter: brightness(1.2);
+  filter: brightness(1.15);
+}
+button:active {
+  filter: brightness(0.9);
+}
+.volume-row {
+  padding: 0.8125rem 0 0.9375rem;
+  color: var(--inoti-text-secondary);
+  font-size: 0.8125rem;
+  font-weight: 550;
+}
+#sound-volume {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  accent-color: var(--inoti-brand);
+  cursor: pointer;
+}
+#sound-volume-value {
+  min-width: 2.5rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--inoti-brand);
+}
+#open-dev-tester {
+  margin: 0.75rem auto 0;
+  color: var(--inoti-brand);
+  background: var(--inoti-popup-icon-surface);
+}
+:is(input, select, button):focus-visible {
+  outline: 0.125rem solid var(--inoti-focus);
+  outline-offset: 0.1875rem;
+}
+:is(input, select):disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 .preference-status {
   margin: 0.75rem 0 0;
@@ -221,6 +234,13 @@ button:hover {
   display: none;
 }
 @media (forced-colors: active) {
+  [role="switch"] {
+    appearance: auto;
+    width: 1.375rem;
+  }
+  [role="switch"]::before {
+    display: none;
+  }
   button {
     border: 0.0625rem solid;
   }

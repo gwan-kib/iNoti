@@ -4,9 +4,9 @@ import {
   watchPulsePreference,
   type PreferenceStorage,
 } from "../src/shared/alert-preference";
-import { bindPulseSetting } from "../src/popup/popup";
+import { createConfiguredPipView } from "../src/content/configured-pip-view";
 import { createPipView } from "../src/content/pip-view";
-import { DocumentFake, ElementFake } from "./dom-fake";
+import { DocumentFake } from "./dom-fake";
 
 function fixture() {
   const storage = {
@@ -77,42 +77,54 @@ it("uses a solid background after read failure and ignores a read after disposal
   expect(f.changed).not.toHaveBeenCalled();
 });
 
-it("saves the popup toggle and restores its saved value on write failure", async () => {
+it("saves from PiP, follows live updates and restores the icon on write failure", async () => {
   const f = fixture();
-  const input = Object.assign(new ElementFake(), { checked: false });
-  const status = new ElementFake();
-  await bindPulseSetting(
-    input as unknown as HTMLInputElement,
-    status as unknown as HTMLElement,
-    f.storage,
-  );
-  expect(input.checked).toBe(true);
-  input.checked = false;
-  input.dispatchEvent(new Event("change"));
-  expect(input.disabled).toBe(true);
-  await vi.waitFor(() => expect(input.disabled).toBe(false));
-  expect(f.storage.local.set).toHaveBeenCalledWith({ pulseAlerts: false });
-  f.storage.local.set.mockRejectedValue(new Error("private"));
-  input.checked = true;
-  input.dispatchEvent(new Event("change"));
-  await vi.waitFor(() => expect(input.disabled).toBe(false));
-  expect(input.checked).toBe(false);
-  expect(status.textContent).toContain("Could not save");
-  expect(status.textContent).not.toContain("private");
+  vi.stubGlobal("chrome", { storage: f.storage });
+  const page = new EventTarget();
+  const doc = Object.assign(new DocumentFake(), { defaultView: page });
+  try {
+    const view = createConfiguredPipView(doc as unknown as Document);
+    view.idle();
+    const pulse = doc.querySelector(".pulse-toggle")!;
+    expect(pulse.disabled).toBe(true);
+    await vi.waitFor(() => expect(pulse.disabled).toBe(false));
+    expect(pulse.getAttribute("aria-pressed")).toBe("true");
+    pulse.dispatchEvent(new Event("click"));
+    pulse.dispatchEvent(new Event("click"));
+    expect(f.storage.local.set).toHaveBeenCalledExactlyOnceWith({ pulseAlerts: false });
+    expect(pulse.getAttribute("aria-pressed")).toBe("false");
+    expect(doc.body.getAttribute("data-pulse")).toBe("false");
+    await Promise.resolve();
+    f.storage.local.set.mockRejectedValue(new Error("private"));
+    pulse.dispatchEvent(new Event("click"));
+    await vi.waitFor(() => expect(pulse.title).toContain("Could not save"));
+    expect(pulse.title).not.toContain("private");
+    expect(doc.body.getAttribute("data-pulse")).toBe("false");
+    expect(pulse.getAttribute("aria-pressed")).toBe("false");
+    f.emit(true);
+    expect(pulse.getAttribute("aria-pressed")).toBe("true");
+    page.dispatchEvent(new Event("pagehide"));
+    expect(f.storage.onChanged.removeListener).toHaveBeenCalledOnce();
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
-it("keeps the popup disabled if loading fails", async () => {
-  const f = fixture();
-  f.storage.local.get.mockRejectedValue(new Error("private"));
-  const input = new ElementFake();
-  const status = new ElementFake();
-  await bindPulseSetting(
-    input as unknown as HTMLInputElement,
-    status as unknown as HTMLElement,
-    f.storage,
-  );
-  expect(input.disabled).toBe(true);
-  expect(status.textContent).toContain("Could not load");
+it("toggles the pulse mid-question without restarting the timer", () => {
+  const page = Object.assign(new EventTarget(), {
+    setInterval: vi.fn(() => 1),
+    clearInterval: vi.fn(),
+  });
+  const doc = Object.assign(new DocumentFake(), { defaultView: page });
+  const view = createPipView(doc as unknown as Document);
+  view.setPulseEnabled(false);
+  view.question(Date.now());
+  doc.querySelector(".pulse-toggle")!.dispatchEvent(new Event("click"));
+  expect(doc.body.getAttribute("data-pulse")).toBe("true");
+  expect(doc.body.getAttribute("data-question-active")).toBe("true");
+  expect(page.setInterval).toHaveBeenCalledOnce();
+  expect(page.clearInterval).not.toHaveBeenCalled();
+  view.idle();
 });
 
 it("changes motion during an active question without changing content or alert state", () => {

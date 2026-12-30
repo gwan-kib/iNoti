@@ -20,10 +20,10 @@ iClicker questions open inside the class page, but you may be reading notes, a t
 - **Class-start alert.** When your instructor starts class, iClicker shows a "Your instructor started class." Join prompt on the course page. iNoti watches for that prompt and plays the selected sound and, if the notification window is open, shows a **Class started!** alert.
 - **Auto join class.** Turn on **Auto join class** in the popup and iNoti clicks the Join button once when the prompt appears. It is off by default.
 - **Random answer.** Turn on **Random answer** in the popup and iNoti clicks one randomly chosen option once when a new question appears. It reads no question or choice text, never clicks an already answered question, and is off by default.
-- **Sound alerts.** A short chime plays for each new question. Choose from six sounds, set the volume, preview the sound, and turn on **Repeat alert until answered** to replay the chime until you click **Answered**, the question ends, or you leave the class page. The popup describes the option as "Repeat alert until you click Answered or the question ends".
+- **Sound alerts.** A short chime plays for each new question. Choose from six sounds, set the volume, preview the sound, and turn on **Repeat until answered** to replay the chime until you click **Answered**, the question ends, or you leave the class page.
 - **Optional notification window.** A small, always-on-top window shows when iNoti detected the question, an elapsed timer, and, during a question, **Go to Question** and **Answered** controls. **Answered** stops the alert sound and keeps the window on the question: it shows **Question still ongoing** with the elapsed timer until the question ends. It is optional: monitoring and sound keep working when it is closed.
 - **Question-ended notice and results.** When a question closes, the window shows the local end time. If the notification window is open and iClicker shows results for that question, the window also shows your answer, the correct answer when one is shown, and **Correct** or **Incorrect**. The window returns to waiting about two minutes later.
-- **Alert animation.** The alert gently pulses by default, with an option for a solid background. System reduced-motion settings are respected.
+- **Alert animation.** Use the pulse button in the top right of the notification window to switch between a pulsing alert (purple button) and a solid background (gray icon). System reduced-motion settings are respected.
 
 ## Installation
 
@@ -42,16 +42,18 @@ iNoti requires desktop Chrome 123 or newer.
 
 ## Settings
 
+Use the pulse button in the notification window to control animation. The other controls are in the toolbar popup.
+
 | Setting                    | Default | What it does                                                                                     |
 | -------------------------- | ------- | ------------------------------------------------------------------------------------------------ |
-| **Pulse iNoti background** | On      | Animates the alert background; turn it off for a solid background. Reduced motion also disables it. |
-| **Play sound**             | On      | Plays a chime for each new question. Turning it off keeps monitoring and visual alerts working.  |
+| **Pulse background**       | On      | Animates the alert background; turn it off for a solid background. Reduced motion also disables it. |
+| **Sound alerts**           | On      | Plays a chime for each new question. Turning it off keeps monitoring and visual alerts working.  |
 | **Volume**                 | 100%    | Sets the alert and preview sound volume. Range 0% to 100%.                                       |
-| **Repeat alert until answered** | Off | Replays the sound every 5 seconds until you click **Answered** in the notification window, the question ends, or you leave the class page. Class starts play once. |
+| **Repeat until answered**  | Off     | Replays the sound every 5 seconds until you click **Answered** in the notification window, the question ends, or you leave the class page. Class starts play once. |
 | **Sound**                  | Default | Picks the chime: Default, Bubble, Locked, Motion detected, Chime, or Aura.                       |
 | **Auto join class**        | Off     | Clicks Join once when the class-start Join prompt becomes visible. You must still be signed in.  |
-| **Random answer**          | Off     | Clicks one randomly chosen option once when a new iClicker question appears.                          |
-| **Test sound**             | —       | Previews the selected sound.                                                                     |
+| **Random answer**          | Off     | Clicks one randomly chosen option once when a new iClicker question appears.                     |
+| **Play**                   | —     | Previews the selected sound at the chosen volume, even when alerts are muted.                    |
 
 Preferences are saved on this device and apply immediately.
 
@@ -81,7 +83,7 @@ iNoti reads only iClicker URL/hash routes to recognize when a question starts, a
 - Memory Saver, frozen or discarded pages, reconnects, and sound while the iClicker tab is backgrounded or Chrome is minimized are not verified across every system.
 - **Random answer** depends on iClicker's current multiple-choice button markup. It clicks only once for a question that starts after the page is ready, waits for the buttons if they render late, and skips a question that already has a selected choice. It does not click a question that was already active at page load or when you turn the setting on. Whether iClicker accepts the click as a submitted answer is not verified.
 - Answer results depend on iClicker's current result markup and appear only when the notification window is open at the question end and iClicker shows a results element. If iClicker shows no correct answer, the window shows only your answer with "No correct answer shown." Result text is never stored or logged.
-- Not implemented: saving the panel position across reloads, quiz alerts, cross-tab deduplication, notification history/stacking, and session recovery. Repeat alerts stop when the question ends; without the notification window open, there is no Answered button, so use **Play sound** or **Repeat alert** off to silence them sooner.
+- Not implemented: saving the panel position across reloads, quiz alerts, cross-tab deduplication, notification history/stacking, and session recovery. Repeat alerts stop when the question ends; without the notification window open, there is no Answered button, so turn off **Sound alerts** or **Repeat until answered** to silence them sooner.
 
 ## Contributing
 

@@ -73,6 +73,7 @@ function initDevTester() {
       controller.answered();
       appendLog("question answered");
     },
+    overridePulse,
   );
   preview.idle();
   const applyPulse = () => {
@@ -86,10 +87,12 @@ function initDevTester() {
     applyPulse();
   });
   window.addEventListener("pagehide", unwatchPulse, { once: true });
-  pulseToggle.addEventListener("change", () => {
+  function overridePulse(enabled: boolean) {
     unwatchPulse();
+    pulseToggle.checked = enabled;
     applyPulse();
-  });
+  }
+  pulseToggle.addEventListener("change", () => overridePulse(pulseToggle.checked));
 
   const api = documentPip(window);
   let pipStatus: PipStatus = { state: "CLOSED", opening: false };
@@ -163,7 +166,12 @@ function initDevTester() {
     (pipDocument, onAnswered) => {
       // The controller handles the answered state and sound stop; the preview
       // mirrors it through the changed callback above.
-      const view = createPipView(pipDocument, () => window.focus(), onAnswered);
+      const view = createPipView(
+        pipDocument,
+        () => window.focus(),
+        onAnswered,
+        overridePulse,
+      );
       pipView = view;
       applyPulse();
       if (pipDocument.defaultView) {

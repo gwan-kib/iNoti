@@ -164,6 +164,12 @@ it("previews monitoring/window panel states and exercises the production questio
   click("open-pip");
   await Promise.resolve();
   expect(pipDocument.body.attributes.get("data-pulse")).toBe("false");
+  pipDocument.querySelector(".pulse-toggle")!.dispatchEvent(new Event("click"));
+  expect(pulse.checked).toBe(true);
+  expect(preview.body.getAttribute("data-pulse")).toBe("true");
+  preview.querySelector(".pulse-toggle")!.dispatchEvent(new Event("click"));
+  expect(pulse.checked).toBe(false);
+  expect(pipDocument.body.getAttribute("data-pulse")).toBe("false");
   // No close action in the panel: the toggle is gone while the window is open.
   expect(panelButton().hidden).toBe(true);
   expect(panelExplanation().textContent).toBe(alertsOpenCopy);

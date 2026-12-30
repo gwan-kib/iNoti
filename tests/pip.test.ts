@@ -670,7 +670,7 @@ it("adds a subset Google Rounded Symbols stylesheet link to each view document",
   const link = document.head.children[0]!;
   expect(link.attributes.get("rel")).toBe("stylesheet");
   expect(link.attributes.get("href")).toBe(
-    "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=hourglass_empty,schedule&display=block",
+    "https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0,0&icon_names=blur_circular,hourglass_empty,schedule&display=block",
   );
   expect(link.attributes.get("referrerpolicy")).toBe("no-referrer");
 });

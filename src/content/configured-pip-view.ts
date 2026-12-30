@@ -1,4 +1,4 @@
-import { watchPulsePreference } from "../shared/alert-preference";
+import { PULSE_KEY, preferenceStorage, watchPulsePreference } from "../shared/alert-preference";
 import { createPipView } from "./pip-view";
 
 export function createConfiguredPipView(
@@ -7,10 +7,14 @@ export function createConfiguredPipView(
 ) {
   // This module runs in the opener. Keep focus synchronous with the PiP click's
   // user activation; focusing alone preserves PiP and its monitoring state.
-  const view = createPipView(document, () => window.focus(), answerQuestion);
-  const unsubscribe = watchPulsePreference((enabled) =>
-    view.setPulseEnabled(enabled),
+  const storage = preferenceStorage();
+  const view = createPipView(
+    document,
+    () => window.focus(),
+    answerQuestion,
+    (enabled) => storage?.local.set({ [PULSE_KEY]: enabled }),
   );
+  const unsubscribe = watchPulsePreference(view.setPulseEnabled, storage);
   document.defaultView?.addEventListener("pagehide", unsubscribe, {
     once: true,
   });

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Moved the background pulse toggle to the notification window and kept existing preferences.
+- Grouped the sound selector, Play button, volume, and repeat switch under Sound alerts. Simplified the Auto join class row.
+
 ## 0.1.1
 
 Current release. The manifest version is 0.1.1.
